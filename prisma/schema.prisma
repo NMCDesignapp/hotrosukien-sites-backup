@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+model EventInfo {
+  id           String  @id @default("default")
+  name         String  @default("SỰ KIỆN ĐẦU TƯ 2025")
+  date         String  @default("20/03/2025")
+  location     String  @default("TP. Hồ Chí Minh")
+  bannerImage  String?
+  bannerImage2 String?
+}
+
+model Customer {
+  id             String   @id @default(cuid())
+  name           String
+  advisor        String   @default("")
+  investmentFee  Float    @default(0)
+  gift           String   @default("")
+  giftValue      Float    @default(0)
+  status         String   @default("Chưa nhận quà")
+  note           String   @default("")
+  mcRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model GiftTier {
+  id        String @id @default(cuid())
+  minFee    Float  @default(0)
+  maxFee    Float  @default(10)
+  giftName  String @default("Quà mới")
+  giftValue Float  @default(500000)
+  order     Int    @default(0)
+}
+
+model DrawPrize {
+  id       String @id @default(cuid())
+  name     String @default("Giải nhất")
+  quantity Int    @default(1)
+  gift     String @default("")
+  order    Int    @default(0)
+}
+
+model LuckyDrawEvent {
+  id       String @id @default("default")
+  name     String @default("QUAY SỐ MAY MẮN")
+  date     String @default("")
+  location String @default("")
+}
+
+model RemoteCommand {
+  id        String   @id @default(cuid())
+  command   String
+  payload   String   @default("{}")
+  createdAt DateTime @default(now())
+}
+
+model AppConfig {
+  id                  String    @id @default("default")
+  passwordHash        String?
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+}
+
+model EventSnapshot {
+  id             String                  @id @default(cuid())
+  name           String
+  date           String                  @default("")
+  location       String                  @default("")
+  savedAt        DateTime                @default(now())
+  totalCustomers Int                     @default(0)
+  totalFee       Float                   @default(0)
+  totalGiftValue Float                   @default(0)
+  customers      EventSnapshotCustomer[]
+}
+
+model EventSnapshotCustomer {
+  id            String        @id @default(cuid())
+  snapshotId    String
+  name          String
+  advisor       String        @default("")
+  investmentFee Float         @default(0)
+  gift          String        @default("")
+  giftValue     Float         @default(0)
+  status        String        @default("Chưa nhận quà")
+  note          String        @default("")
+  createdAt     DateTime      @default(now())
+  snapshot      EventSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@index([snapshotId])
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="597" height="241" viewBox="0 0 597 241">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#090b0e"/>
+      <stop offset="0.52" stop-color="#111317"/>
+      <stop offset="1" stop-color="#040506"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.28" cy="0.72" r="0.68">
+      <stop offset="0" stop-color="#2a2d31" stop-opacity="0.48"/>
+      <stop offset="0.5" stop-color="#15181c" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="diamonds" width="86" height="58" patternUnits="userSpaceOnUse">
+      <path d="M0 29 43 0 86 29 43 58Z" fill="none" stroke="#5b6066" stroke-opacity="0.20" stroke-width="1.1"/>
+      <path d="M11 29 43 8 75 29 43 50Z" fill="none" stroke="#747a81" stroke-opacity="0.12" stroke-width="1"/>
+      <path d="M0 12 25 29 0 46M86 12 61 29 86 46" fill="none" stroke="#555a60" stroke-opacity="0.11" stroke-width="0.9"/>
+    </pattern>
+    <pattern id="diamonds2" width="86" height="58" patternUnits="userSpaceOnUse" patternTransform="translate(43 29)">
+      <path d="M0 29 43 0 86 29 43 58Z" fill="none" stroke="#4f545a" stroke-opacity="0.105" stroke-width="0.9"/>
+    </pattern>
+  </defs>
+  <rect width="597" height="241" fill="url(#bg)"/>
+  <rect width="597" height="241" fill="url(#glow)"/>
+  <rect width="597" height="241" fill="url(#diamonds)"/>
+  <rect width="597" height="241" fill="url(#diamonds2)"/>
+  <path d="M0 203 150 93 295 205 445 92 597 205" fill="none" stroke="#747980" stroke-opacity="0.055" stroke-width="2"/>
+  <path d="M0 240 180 102 365 240" fill="none" stroke="#81868c" stroke-opacity="0.05" stroke-width="1.4"/>
+</svg>
