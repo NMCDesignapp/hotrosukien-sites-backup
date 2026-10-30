@@ -15,14 +15,18 @@ const SORT_SETTING_ID = 'customer-fee-sort-order';
 export async function GET() {
   try {
     const cutoff = new Date(Date.now() - BROADCAST_TTL_MS);
-    const [commands, sortSetting] = await Promise.all([db.remoteCommand.findMany({
-      where: { id: { not: SORT_SETTING_ID }, createdAt: { gte: cutoff } },
-      orderBy: { createdAt: 'asc' },
-      take: 50,
-    }), db.remoteCommand.findUnique({ where: { id: SORT_SETTING_ID } })]);
-    const sortDirection = isCustomerSortDirection(sortSetting?.payload) ? sortSetting.payload : 'desc';
+    const results=await batch([
+      statement('SELECT * FROM "RemoteCommand" WHERE id != ? AND createdAt >= ? ORDER BY createdAt ASC LIMIT 50',[SORT_SETTING_ID,cutoff]),
+      statement('SELECT payload FROM "RemoteCommand" WHERE id=?',[SORT_SETTING_ID]),
+      statement("SELECT surface,last_seen FROM event_ops_heartbeat WHERE id='main-display'"),
+    ]);
+    const commands=results[0].results;
+    const savedSort=(results[1].results[0] as any)?.payload;
+    const sortDirection = isCustomerSortDirection(savedSort) ? savedSort : 'desc';
+    const heartbeat=results[2].results[0] as any;
+    const display={online:!!heartbeat&&Date.now()-new Date(heartbeat.last_seen).getTime()<=8000,surface:heartbeat?.surface||'',lastSeen:heartbeat?.last_seen||null};
     return NextResponse.json(
-      { success: true, commands, sortDirection },
+      { success: true, commands, sortDirection, display, serverTime: Date.now() },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } },
     );
   } catch (error) {
@@ -33,8 +37,8 @@ export async function GET() {
 // POST send a command from remote
 export async function POST(request: NextRequest) {
   try {
-    const { command, payload } = await request.json<any>();
-    if (!command) {
+    const { command, payload, requestId } = await request.json<any>();
+    if (typeof command!=='string'||!command||command.length>80) {
       return NextResponse.json({ success: false, error: 'Command is required' }, { status: 400 });
     }
     if (command === 'SET_SORT_ORDER') {
@@ -48,10 +52,11 @@ export async function POST(request: NextRequest) {
       });
       return NextResponse.json({ success: true, sortDirection: payload.direction });
     }
-    const cmd={id:crypto.randomUUID(),command,payload:payload?JSON.stringify(payload):'{}',createdAt:new Date()};
+    const id=typeof requestId==='string'&&/^[a-f\d-]{36}$/i.test(requestId)?requestId:crypto.randomUUID();
+    const cmd={id,command,payload:payload?JSON.stringify(payload):'{}',createdAt:new Date()};
     await batch([
       statement('DELETE FROM "RemoteCommand" WHERE id != ? AND createdAt < ?',[SORT_SETTING_ID,new Date(Date.now()-BROADCAST_TTL_MS)]),
-      db.remoteCommand.insertStatement(cmd),
+      db.remoteCommand.insertStatement(cmd,'ON CONFLICT(id) DO NOTHING'),
     ]);
 
     return NextResponse.json({ success: true, command: cmd });

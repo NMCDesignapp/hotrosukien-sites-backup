@@ -1,6 +1,7 @@
 'use client';
 
 import { GoldCustomerDisplay } from '@/components/investment-app/GoldCustomerDisplay';
+import { subscribeCommands } from '@/lib/command-feed';
 import { isCustomerSortDirection } from '@/lib/customer-sort';
 import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -217,18 +218,7 @@ export default function InvestmentApp() {
   const processedBroadcastIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let controller: AbortController | null = null;
-
-    const poll = async () => {
-      try {
-        controller = new AbortController();
-        const res = await fetch('/api/commands', {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        const data = await res.json<any>();
+    return subscribeCommands(async (data) => {
         if (data.success && isCustomerSortDirection(data.sortDirection)) {
           useInvestmentStore.getState().setSortDirection(data.sortDirection);
         }
@@ -236,16 +226,10 @@ export default function InvestmentApp() {
           const ids: string[] = [];
           for (const cmd of data.commands) {
             if (!MAIN_COMMANDS.has(cmd.command)) continue;
-            if (cmd.command === 'REFRESH_DATA') {
-              if (processedBroadcastIds.current.has(cmd.id)) continue;
-              processedBroadcastIds.current.add(cmd.id);
-              if (processedBroadcastIds.current.size > 200) {
-                const oldestId = processedBroadcastIds.current.values().next().value;
-                if (oldestId) processedBroadcastIds.current.delete(oldestId);
-              }
-            } else {
-              ids.push(cmd.id);
-            }
+            if (processedBroadcastIds.current.has(cmd.id)) continue;
+            processedBroadcastIds.current.add(cmd.id);
+            if (processedBroadcastIds.current.size > 240) processedBroadcastIds.current.delete(processedBroadcastIds.current.values().next().value!);
+            if (!['REFRESH_DATA','REFRESH_RECRUITMENT_SETTINGS','SET_EVENT_MODE'].includes(cmd.command)) ids.push(cmd.id);
             let payload: Record<string, unknown> = {};
             try { payload = JSON.parse(cmd.payload); } catch {}
             switch (cmd.command) {
@@ -321,20 +305,7 @@ export default function InvestmentApp() {
             await fetch(`/api/commands?ids=${ids.join(',')}`, { method: 'DELETE' });
           }
         }
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          console.error('Remote sync failed:', error);
-        }
-      } finally {
-        if (!stopped) timer = setTimeout(poll, 650);
-      }
-    };
-    void poll();
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-      controller?.abort();
-    };
+    });
   }, []);
 
   // Safety-net reconciliation: commands normally refresh customers in under a

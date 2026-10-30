@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { SettingsModal } from '@/components/investment-app/SettingsModal';
 import './remote-silver.css';
+import './remote-touch.css';
+import { subscribeCommands, subscribeCommandHealth, refreshCommands } from '@/lib/command-feed';
 
 // Types
 type McHighlight = '' | 'green' | 'pink' | 'yellow';
@@ -117,8 +119,18 @@ export default function RemotePage() {
   const [formStatus, setFormStatus] = useState<'Chưa nhận quà' | 'Không nhận quà'>('Chưa nhận quà');
 
   // Connection status
+  const [loadError, setLoadError] = useState('');
+  const [feedOnline, setFeedOnline] = useState(false);
+  const [displayOnline, setDisplayOnline] = useState(false);
+  const [connectionError, setConnectionError] = useState('Đang kết nối…');
+  const mutationVersion = useRef(0);
+  const [formOpen, setFormOpen] = useState(false);
+  const [pendingCustomers, setPendingCustomers] = useState<Set<string>>(new Set());
+  const pendingCustomerIds = useRef(new Set<string>());
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const loadInFlightRef = useRef(false);
+
+  useEffect(()=>{let lock:WakeLockSentinel|null=null;let stopped=false;const acquire=async()=>{if(stopped||document.hidden||!('wakeLock' in navigator))return;try{lock=await navigator.wakeLock.request('screen');if(stopped)await lock.release();}catch{}};void acquire();document.addEventListener('visibilitychange',acquire);return()=>{stopped=true;document.removeEventListener('visibilitychange',acquire);void lock?.release();};},[]);
 
   // Notification helper — shows a small bottom-right toast
   const notify = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -131,44 +143,23 @@ export default function RemotePage() {
     if (loadInFlightRef.current) return;
     loadInFlightRef.current = true;
     try {
-      const [customersRes, recruitmentRes, tiersRes, prizesRes, eventRes, modeRes, recruitmentSettingsRes] = await Promise.all([
-        fetch('/api/customers', { cache: 'no-store' }),
-        fetch('/api/recruitment-candidates', { cache: 'no-store' }),
-        fetch('/api/gift-tiers', { cache: 'no-store' }),
-        fetch('/api/draw-prizes', { cache: 'no-store' }),
-        fetch('/api/event-info', { cache: 'no-store' }),
-        fetch('/api/event-mode', { cache: 'no-store' }),
-        fetch('/api/recruitment-settings', { cache: 'no-store' }),
-      ]);
-      if (![customersRes, recruitmentRes, tiersRes, prizesRes, eventRes, modeRes, recruitmentSettingsRes].every((response) => response.ok)) {
-        throw new Error('Một nguồn dữ liệu Remote đang không phản hồi');
-      }
-      const customersData = await customersRes.json<any>();
-      const recruitmentData = await recruitmentRes.json<any>();
-      const tiersData = await tiersRes.json<any>();
-      const prizesData = await prizesRes.json<any>();
-      const eventData = await eventRes.json<any>();
-      const modeData = await modeRes.json<any>();
-      const recruitmentSettingsData = await recruitmentSettingsRes.json<any>();
-      const nextMode: EventMode = modeData.success && modeData.mode === 'RECRUITMENT' ? 'RECRUITMENT' : 'CUSTOMER';
-
-      setEventMode(nextMode);
-      if (recruitmentSettingsData.success && recruitmentSettingsData.settings) {
-        setRecruitmentSettings(recruitmentSettingsData.settings);
-      }
-      if (nextMode === 'RECRUITMENT') {
-        if (recruitmentData.success) setCustomers(recruitmentData.candidates || []);
-      } else if (customersData.success) {
-        setCustomers(customersData.customers || []);
-      }
-      if (tiersData.success) setGiftTiers(tiersData.tiers || []);
-      if (prizesData.success) setDrawPrizes(prizesData.prizes || []);
-      if (eventData.success) setEventInfo(eventData.eventInfo || { id: 'default', name: '', date: '', location: '' });
+      const version=mutationVersion.current;
+      const response=await fetch('/api/remote-state',{cache:'no-store'});
+      const data=await response.json<any>();
+      if(!response.ok||!data.success)throw new Error('Chưa tải được dữ liệu Remote');
+      if(version!==mutationVersion.current)return;
+      setEventMode(data.mode);
+      setRecruitmentSettings(data.recruitmentSettings);
+      setCustomers(previous=>{
+        const current=new Map(previous.map(c=>[c.id,c]));
+        return data.customers.map((c:Customer)=>pendingCustomerIds.current.has(c.id)?current.get(c.id)||c:c);
+      });
+      setGiftTiers(data.tiers);setDrawPrizes(data.prizes);setEventInfo(data.eventInfo);
       setLastSync(new Date());
     } catch (error) {
       console.error('Failed to load data:', error);
       // remote-runtime-reliability-v1: lần đồng bộ mới nhất lỗi thì không giữ đèn kết nối xanh từ dữ liệu cũ.
-      setLastSync(null);
+      setLastSync(null);setLoadError('Chưa tải được danh sách. Kiểm tra kết nối rồi thử lại.');
     } finally {
       setIsLoading(false);
       loadInFlightRef.current = false;
@@ -182,67 +173,30 @@ export default function RemotePage() {
   // A fallback reconciliation protects against a missed/expired broadcast.
   // Normal changes arrive through REFRESH_DATA below, so this is only a safety net.
   useEffect(() => {
-    const interval = setInterval(loadAll, 8000);
+    const interval = setInterval(() => { if (!document.hidden && navigator.onLine) void loadAll(); }, 4000);
     return () => clearInterval(interval);
   }, [loadAll]);
 
   // Listen for broadcast refreshes too. Previously Remote only pushed commands
   // outward and waited up to 15 seconds to learn about edits made on Main.
   const processedRefreshIdsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let controller: AbortController | null = null;
-
-    const pollRefresh = async () => {
-      try {
-        controller = new AbortController();
-        const sortVersion = sortWriteVersion.current;
-        const res = await fetch('/api/commands', {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        const data = await res.json<any>();
-        if (eventMode === 'CUSTOMER' && data.success && isCustomerSortDirection(data.sortDirection)
-          && !sortWritePending.current && sortVersion === sortWriteVersion.current) {
-          setDisplaySort(data.sortDirection);
-        }
-        if (data.success && Array.isArray(data.commands)) {
-          let shouldReload = false;
-          for (const cmd of data.commands) {
-            if (cmd.command !== 'REFRESH_DATA') continue;
-            if (processedRefreshIdsRef.current.has(cmd.id)) continue;
-            processedRefreshIdsRef.current.add(cmd.id);
-            shouldReload = true;
-          }
-
-          if (processedRefreshIdsRef.current.size > 200) {
-            processedRefreshIdsRef.current = new Set(
-              Array.from(processedRefreshIdsRef.current).slice(-100)
-            );
-          }
-
-          if (shouldReload) await loadAll();
-        }
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          console.error('Remote refresh listener failed:', error);
-        }
-      } finally {
-        if (!stopped) timer = setTimeout(pollRefresh, 800);
-      }
-    };
-
-    void pollRefresh();
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-      controller?.abort();
-    };
-  }, [loadAll]);
+  useEffect(()=>subscribeCommandHealth(health=>{setFeedOnline(health.connected);setConnectionError(health.error||'Đang kết nối…');}),[]);
+  useEffect(()=>subscribeCommands(async data=>{
+    setDisplayOnline(!!data.display?.online);
+    if(isCustomerSortDirection(data.sortDirection)&&!sortWritePending.current)setDisplaySort(data.sortDirection);
+    let reload=false;
+    for(const cmd of data.commands){
+      if(!['REFRESH_DATA','SET_EVENT_MODE','REFRESH_RECRUITMENT_SETTINGS'].includes(cmd.command)||processedRefreshIdsRef.current.has(cmd.id))continue;
+      processedRefreshIdsRef.current.add(cmd.id);reload=true;
+    }
+    if(processedRefreshIdsRef.current.size>240)processedRefreshIdsRef.current=new Set([...processedRefreshIdsRef.current].slice(-120));
+    if(reload)await loadAll();
+  }),[loadAll]);
+  useEffect(()=>{const resume=()=>{if(!document.hidden){void loadAll();refreshCommands();}};window.addEventListener('online',resume);document.addEventListener('visibilitychange',resume);return()=>{window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume);};},[loadAll]);
 
   const switchEventMode = useCallback(async (mode: EventMode) => {
     if (mode === eventMode) return;
+    mutationVersion.current++;
     try {
       const response = await fetch('/api/event-mode', {
         method: 'POST',
@@ -315,11 +269,11 @@ export default function RemotePage() {
       const res = await fetch('/api/commands', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command, payload }),
+        body: JSON.stringify({ command, payload, requestId: crypto.randomUUID() }),
       });
       const data = await res.json<any>();
       if (data.success) {
-        if (!options.quiet) notify(`Đã gửi lệnh: ${command}`);
+        if (!options.quiet) notify(command==='START_SPIN'?'Đã gửi lệnh quay':command==='STOP_SPIN'?'Đã gửi lệnh dừng':'Đã gửi tới màn hình chiếu');
         return true;
       }
       if (!options.quiet) notify(data.error || 'Lệnh không được thiết bị nhận', 'error');
@@ -331,11 +285,12 @@ export default function RemotePage() {
 
   const commandInFlight = useRef(new Set<string>());
   const sendCommand = useCallback(async (command: string, payload: Record<string, unknown> = {}, options: { quiet?: boolean } = {}) => {
+    if(!navigator.onLine||!feedOnline){notify('Chưa kết nối. Lệnh chưa được gửi, vui lòng thử lại.','error');return false;}
     if (commandInFlight.current.has(command)) return false;
     commandInFlight.current.add(command);
     try { return await executeCommand(command, payload, options); }
     finally { commandInFlight.current.delete(command); }
-  }, [executeCommand]);
+  }, [executeCommand, feedOnline, notify]);
 
   // Local customer filters never broadcast. Projector controls live in their own tab.
   const applyDisplayFilters = async (clear = false) => {
@@ -384,6 +339,7 @@ export default function RemotePage() {
       return;
     }
     if (customerSaveRef.current) return;
+    mutationVersion.current++;
     customerSaveRef.current = true; setIsSavingCustomer(true);
     try {
       const body: Record<string, unknown> = {
@@ -414,6 +370,7 @@ export default function RemotePage() {
           setLastSync(new Date());
         }
         resetForm();
+        setFormOpen(false);
         void sendCommand('REFRESH_DATA', { scope: eventMode === 'RECRUITMENT' ? 'recruitment' : 'customers' }, { quiet: true });
       } else {
         notify(data.error || 'Lỗi lưu khách hàng', 'error');
@@ -425,6 +382,7 @@ export default function RemotePage() {
 
   // Delete customer
   const deleteCustomer = useCallback(async (id: string) => {
+    mutationVersion.current++;
     try {
       const res = await fetch((eventMode === 'RECRUITMENT' ? '/api/recruitment-candidates?id=' : '/api/customers?id=') + id, { method: 'DELETE' });
       const data = await res.json<any>();
@@ -451,6 +409,7 @@ export default function RemotePage() {
 
   // Start editing
   const startEdit = (c: Customer) => {
+    setFormOpen(true);
     setFormName(c.name);
     setFormAdvisor(c.advisor);
     setFormFee(eventMode === 'RECRUITMENT' ? '' : String(c.investmentFee));
@@ -463,27 +422,19 @@ export default function RemotePage() {
 
   // Set specific status for a customer
   const setStatus = useCallback(async (id: string, status: string) => {
-    try {
-      const c = customers.find(cu => cu.id === id);
-      if (!c) return;
-      const isRecruitmentStatus = eventMode === 'RECRUITMENT';
-      const res = await fetch(isRecruitmentStatus ? '/api/recruitment-candidates' : '/api/customers', {
-        method: isRecruitmentStatus ? 'POST' : 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isRecruitmentStatus ? { ...c, status } : { id, status }),
-      });
-      const data = await res.json<any>();
-      if (data.success) {
-        if (data.customer) {
-          setCustomers(prev => upsertCustomer(prev, data.customer));
-          setLastSync(new Date());
-        }
-        void sendCommand('REFRESH_DATA', { scope: 'customers' }, { quiet: true });
-      }
-    } catch {
-      notify('Lỗi cập nhật trạng thái', 'error');
-    }
-  }, [customers, notify, sendCommand, eventMode]);
+    const customer=customers.find(c=>c.id===id);
+    if(!customer||pendingCustomerIds.current.has(id)||customer.status===status)return;
+    mutationVersion.current++;pendingCustomerIds.current.add(id);setPendingCustomers(new Set(pendingCustomerIds.current));
+    setCustomers(previous=>previous.map(c=>c.id===id?{...c,status}:c));
+    try{
+      const recruitment=eventMode==='RECRUITMENT';
+      const response=await fetch(recruitment?'/api/recruitment-candidates':'/api/customers',{method:recruitment?'POST':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(recruitment?{...customer,status}:{id,status})});
+      const data=await response.json<any>();if(!response.ok||!data.success)throw Error('Chưa lưu được trạng thái');
+      if(data.customer)setCustomers(previous=>upsertCustomer(previous,data.customer));
+      setLastSync(new Date());void sendCommand('REFRESH_DATA',{scope:'customers'},{quiet:true});
+    }catch{setCustomers(previous=>previous.map(c=>c.id===id?customer:c));notify('Chưa lưu được. Trạng thái đã được khôi phục.','error');}
+    finally{mutationVersion.current++;pendingCustomerIds.current.delete(id);setPendingCustomers(new Set(pendingCustomerIds.current));}
+  },[customers,eventMode,notify,sendCommand]);
 
   // Three mutually-exclusive highlight markers for the main customer list.
   // Selecting the active color again clears it; selecting another color replaces it.
@@ -580,12 +531,15 @@ export default function RemotePage() {
       <header className="rs-header">
         <a href="/" className="rs-icon" title="Trang danh sách" aria-label="Trang danh sách"><ArrowLeft /></a>
         <h1>REMOTE</h1>
-        <span className="rs-connection" data-online={!!lastSync} title={lastSync ? `Đồng bộ lúc ${lastSync.toLocaleTimeString('vi-VN')}` : 'Chưa kết nối'}>
-          {lastSync ? <Wifi /> : <WifiOff />}<span>{lastSync ? 'Đã kết nối' : 'Chưa kết nối'}</span>
+        <span className="rs-connection" data-online={feedOnline} title={lastSync ? `Đồng bộ lúc ${lastSync.toLocaleTimeString('vi-VN')}` : 'Chưa kết nối'}>
+          {feedOnline ? <Wifi /> : <WifiOff />}<span>{feedOnline ? 'Đã đồng bộ' : 'Mất kết nối'}</span>
         </span>
       </header>
       {notification && <div className="rs-toast" role={notification.type === 'error' ? 'alert' : 'status'} data-error={notification.type === 'error'}>{notification.type === 'error' ? <X /> : <Check />}{notification.message}</div>}
+      <div className="rs-sync-line" role="status" data-online={feedOnline}><span className="rs-sync-dot" />{feedOnline ? (displayOnline ? 'Màn hình chiếu đang kết nối' : 'Máy chủ đã kết nối · Chưa mở màn hình chiếu') : connectionError}</div>
       <main className="rs-body" aria-busy={isLoading}>
+        <section className="rs-event-context"><div><span>{eventMode==='RECRUITMENT'?'Sự kiện tuyển dụng':'Hội nghị khách hàng'}</span><h2>{eventMode==='RECRUITMENT'?recruitmentSettings.name:eventInfo.name||'Sự kiện của bạn'}</h2></div><strong>{customers.length}<small>{eventMode==='RECRUITMENT'?'ứng viên':'khách hàng'}</small></strong></section>
+        {loadError && <div className="rs-load-error" role="alert">{loadError}<button onClick={()=>void loadAll()}>Thử lại</button></div>}
         {isLoading ? <p className="rs-empty" role="status">Đang tải dữ liệu…</p> : <>
           <div hidden={settingsOpen} id="remote-customers" role="tabpanel" aria-labelledby="tab-customers">
             <div className="rs-filter-row" aria-label="Bộ lọc khách hàng trên Remote">
@@ -593,7 +547,8 @@ export default function RemotePage() {
               <label className="rs-search"><Search /><input aria-label="Tìm tên trên Remote" placeholder={isRecruitment ? 'Tên, CQL…' : 'Tên, TVV…'} value={searchKeyword} onChange={e => setSearchKeyword(e.target.value)} /></label>
               <select aria-label="Lọc trạng thái trên Remote" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">Trạng thái</option>{statusOptions.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
             </div>
-            <form ref={formRef} className="rs-section rs-form" onSubmit={e => { e.preventDefault(); void saveCustomer(); }}>
+            <button className="rs-add-toggle" type="button" aria-expanded={formOpen} onClick={()=>{setFormOpen(open=>!open);if(editingCustomer)resetForm();}}>{formOpen?'Đóng biểu mẫu':isRecruitment?'+ Thêm ứng viên':'+ Thêm khách hàng'}</button>
+            <form hidden={!formOpen} ref={formRef} className="rs-section rs-form" onSubmit={e => { e.preventDefault(); void saveCustomer(); }}>
               <div className="rs-section-heading"><h2>{editingCustomer ? 'Sửa' : 'Thêm'} {isRecruitment ? 'ứng viên' : 'khách hàng'}</h2>{editingCustomer && <button type="button" className="rs-icon" onClick={resetForm} aria-label="Hủy chỉnh sửa"><X /></button>}</div>
               <input aria-label={isRecruitment ? 'Tên ứng viên' : 'Tên khách hàng'} placeholder={isRecruitment ? 'Tên ứng viên *' : 'Tên khách hàng *'} value={formName} onChange={e => setFormName(e.target.value)} required autoComplete="off" />
               <div className={isRecruitment ? 'rs-form-one' : 'rs-form-grid'}>
@@ -617,12 +572,12 @@ export default function RemotePage() {
                 <select aria-label="Lọc quà danh sách Remote" disabled={isRecruitment} value={giftFilter} onChange={e => setGiftFilter(e.target.value)}><option value="">Tất cả quà</option>{giftTiers.map(t => <option key={t.id} value={t.giftName}>{t.giftName}</option>)}</select>
               </div>
               {sortedCustomers.length === 0 ? <p className="rs-empty">{customers.length ? 'Không có kết quả phù hợp bộ lọc.' : isRecruitment ? 'Chưa có ứng viên.' : 'Chưa có khách hàng.'}</p> : sortedCustomers.map(c => (
-                <article key={c.id} className="rs-customer" data-customer-id={c.id}>
+                <article key={c.id} className="rs-customer" data-customer-id={c.id} aria-busy={pendingCustomers.has(c.id)}>
                   <div className="rs-customer-top"><div className="rs-identity"><strong>{titleCase(c.name)}</strong><span>{isRecruitment ? 'CQL' : 'TVV'}: {titleCase(c.advisor) || '—'}</span></div><div className="rs-row-actions"><button className="rs-icon" type="button" onClick={() => startEdit(c)} aria-label={`Sửa ${c.name}`}><Edit3 /></button><button className="rs-icon rs-danger-icon" type="button" onClick={() => { if (confirm(`Xóa ${c.name}?`)) void deleteCustomer(c.id); }} aria-label={`Xóa ${c.name}`}><Trash2 /></button></div></div>
                   {!isRecruitment && <div className="rs-customer-details"><b>{c.investmentFee} <i>Trđ</i></b><span><Gift />{getGiftByFee(c.investmentFee) || 'Chưa có quà phù hợp'}</span></div>}
                   {c.note && <p className="rs-note">{c.note}</p>}
-                  {!isRecruitment && <div className="rs-markers" aria-label={`Màu đánh dấu cho ${c.name}`}>{(['green', 'pink', 'yellow'] as const).map(color => <button type="button" key={color} data-marker={color} aria-pressed={c.mcHighlight === color} aria-label={`${c.mcHighlight === color ? 'Tắt' : 'Bật'} đánh dấu ${color === 'green' ? 'xanh lá' : color === 'pink' ? 'hồng' : 'vàng'} cho ${c.name}`} onClick={() => void setMcHighlight(c.id, color)}>{c.mcHighlight === color && <Check />}</button>)}</div>}
-                  <div className="rs-customer-status">{statusOptions.map(status => <button key={status.value} type="button" data-status={status.value} aria-pressed={c.status === status.value} onClick={() => void setStatus(c.id, status.value)}>{status.label}</button>)}</div>
+                  {!isRecruitment && <div className="rs-markers" aria-label={`Màu đánh dấu cho ${c.name}`}>{(['green', 'pink', 'yellow'] as const).map(color => <button type="button" key={color} data-marker={color} disabled={pendingCustomers.has(c.id)||!feedOnline} aria-pressed={c.mcHighlight === color} aria-label={`${c.mcHighlight === color ? 'Tắt' : 'Bật'} đánh dấu ${color === 'green' ? 'xanh lá' : color === 'pink' ? 'hồng' : 'vàng'} cho ${c.name}`} onClick={() => void setMcHighlight(c.id, color)}>{c.mcHighlight === color && <Check />}</button>)}</div>}
+                  <div className="rs-customer-status">{statusOptions.map(status => <button key={status.value} type="button" data-status={status.value} disabled={pendingCustomers.has(c.id)||!feedOnline} aria-pressed={c.status === status.value} onClick={() => void setStatus(c.id, status.value)}>{status.label}</button>)}</div>
                 </article>
               ))}
             </section>
@@ -648,7 +603,7 @@ export default function RemotePage() {
             <section className="rs-section"><h2><Diamond />Quay số</h2><div className="rs-spin-row"><button className="rs-spin rs-spin-start" onClick={() => void sendCommand('START_SPIN')}><Play />QUAY</button><button className="rs-spin rs-spin-stop" onClick={() => void sendCommand('STOP_SPIN')}><Pause />DỪNG</button><button className="rs-icon" title="Đặt lại kết quả quay số" aria-label="Đặt lại kết quả quay số" onClick={() => void confirmedCommand('RESET_WINNERS', 'Đặt lại danh sách trúng giải hiện tại?')}><RotateCcw /></button></div></section>
             <section className="rs-section"><h2><Send />Thao tác hàng loạt</h2><div className="rs-bulk"><button onClick={() => void confirmedCommand('MARK_ALL_RECEIVED', isRecruitment ? 'Đánh dấu tất cả tham dự?' : 'Đánh dấu tất cả đã nhận quà?')}><Check />{isRecruitment ? 'Tất cả tham dự' : 'Tất cả đã nhận'}</button><button onClick={() => void confirmedCommand('MARK_ALL_NOT_RECEIVED', isRecruitment ? 'Bỏ đánh dấu tất cả tham dự?' : 'Đánh dấu tất cả chưa nhận quà?')}><X />{isRecruitment ? 'Tất cả không dự' : 'Tất cả chưa nhận'}</button></div></section>
             <section className="rs-section rs-settings"><h2><Settings />Cài đặt sự kiện</h2><SettingsModal remote onSaved={() => { void loadAll(); }} /><details><summary><Gift />Khung quà tặng <span>{giftTiers.length}</span></summary>{giftTiers.map(t => <div className="rs-setting-row" key={t.id}><span>{t.giftName}<small>{t.minFee}–{t.maxFee} Trđ</small></span><b>{formatVND(t.giftValue)}</b></div>)}</details><details><summary><Crown />Giải quay số <span>{drawPrizes.length}</span></summary>{drawPrizes.map(p => <div className="rs-setting-row" key={p.id}><span>{p.name}<small>{p.gift}</small></span><b>×{p.quantity}</b></div>)}</details></section>
-            <section className="rs-section rs-links"><a href="/"><Users />Màn hình danh sách</a><a href="/lucky-draw"><Diamond />Màn hình quay số</a></section>
+            <section className="rs-section rs-links"><a href="/"><Users />Màn hình danh sách</a><a href="/lucky-draw"><Diamond />Màn hình quay số</a><a href="/downloads/Remote-NMC-Sites-2.0.0.apk" download>Tải APK Android 2.0</a></section>
           </div>
         </>}
       </main>

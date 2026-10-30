@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { subscribeCommands } from '@/lib/command-feed';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, Settings, X, Trophy, Users, Gift, Crown, Star, Dices, Diamond,
@@ -650,10 +651,7 @@ export default function LuckyDrawPage() {
   // one only triggers a reload once on this page.
   const processedBroadcastIds = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const poll = async () => {
-      try {
-        const res = await fetch('/api/commands');
-        const data = await res.json<any>();
+    return subscribeCommands(async (data) => {
         if (data.success && data.commands && data.commands.length > 0) {
           // Only delete commands this page actually recognizes/handles — the
           // main display page polls the same queue and needs its own
@@ -667,18 +665,10 @@ export default function LuckyDrawPage() {
           const ids: string[] = [];
           for (const cmd of data.commands) {
             if (!handledCommands.has(cmd.command)) continue;
-            if (broadcastCommands.has(cmd.command)) {
-              // Already handled this exact broadcast command locally — skip
-              // re-processing it on subsequent polls while it's still alive.
-              if (processedBroadcastIds.current.has(cmd.id)) continue;
-              processedBroadcastIds.current.add(cmd.id);
-              if (processedBroadcastIds.current.size > 200) {
-                const oldestId = processedBroadcastIds.current.values().next().value;
-                if (oldestId) processedBroadcastIds.current.delete(oldestId);
-              }
-            } else {
-              ids.push(cmd.id);
-            }
+            if (processedBroadcastIds.current.has(cmd.id)) continue;
+            processedBroadcastIds.current.add(cmd.id);
+            if (processedBroadcastIds.current.size > 240) processedBroadcastIds.current.delete(processedBroadcastIds.current.values().next().value!);
+            if (!broadcastCommands.has(cmd.command)) ids.push(cmd.id);
             let payload: Record<string, unknown> = {};
             try { payload = JSON.parse(cmd.payload); } catch {}
             switch (cmd.command) {
@@ -707,11 +697,7 @@ export default function LuckyDrawPage() {
             await fetch(`/api/commands?ids=${ids.join(',')}`, { method: 'DELETE' });
           }
         }
-      } catch {}
-    };
-    poll();
-    const interval = setInterval(poll, 700);
-    return () => clearInterval(interval);
+    });
   }, []);
 
   // Cleanup animation frame on unmount

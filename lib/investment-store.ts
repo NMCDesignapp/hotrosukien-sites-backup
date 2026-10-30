@@ -117,6 +117,8 @@ function broadcastRefresh(scope: 'customers' | 'event' | 'settings' | 'all') {
   });
 }
 
+let customerReadVersion=0;
+
 export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
   customers: [],
   giftTiers: [],
@@ -136,6 +138,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
 
   loadAll: async (options) => {
     const silent = options?.silent ?? false;
+    const customerVersion=++customerReadVersion;
     if (!silent) set({ isLoading: true });
     try {
       const fetchWithRetry = async (url: string, retries = 2): Promise<Response> => {
@@ -168,7 +171,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
       const drawPrizesData = await drawPrizesRes.json<any>();
       const luckyDrawEventData = await luckyDrawEventRes.json<any>();
 
-      if (customersData.success) {
+      if (customersData.success && customerVersion===customerReadVersion) {
         set(state => {
           const customers = mergeCustomers(state.customers, customersData.customers || []);
           return customers === state.customers ? state : { customers };
@@ -187,10 +190,11 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
 
   // Refresh customers silently (no loading spinner) - used for background sync after optimistic updates
   refreshCustomers: async () => {
+    const customerVersion=++customerReadVersion;
     try {
       const res = await fetch('/api/customers', { cache: 'no-store' });
       const data = await res.json<any>();
-      if (data.success) {
+      if (data.success && customerVersion===customerReadVersion) {
         set(state => {
           const customers = mergeCustomers(state.customers, data.customers || []);
           return customers === state.customers ? state : { customers };
@@ -203,12 +207,14 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
 
   // Save customer to API without triggering optimistic UI updates (used internally by toggleReceivedStatus)
   saveCustomerSilent: async (customer) => {
+    customerReadVersion++;
     const res = await fetch('/api/customers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(customer),
     });
     const data = await res.json<any>();
+    customerReadVersion++;
     if (!data.success) {
       throw new Error(data.error || 'Failed to save');
     }
@@ -216,6 +222,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
   },
 
   saveCustomer: async (customer) => {
+    customerReadVersion++;
     // Optimistic: update local state immediately to avoid flicker
     const isEdit = !!customer.id && get().customers.some(c => c.id === customer.id);
     if (isEdit) {
@@ -236,6 +243,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
       body: JSON.stringify(customer),
     });
     const data = await res.json<any>();
+    customerReadVersion++;
     if (data.success) {
       if (isEdit) {
         // Already updated optimistically, refresh data silently in background (no loading spinner)
@@ -259,11 +267,13 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
   },
 
   deleteCustomer: async (id) => {
+    customerReadVersion++;
     // Optimistic: remove from local state immediately
     set({ customers: get().customers.filter(c => c.id !== id) });
 
     const res = await fetch(`/api/customers?id=${id}`, { method: 'DELETE' });
     const data = await res.json<any>();
+    customerReadVersion++;
     if (data.success) {
       // Already removed optimistically, no need for full reload
       broadcastRefresh('customers');
@@ -275,6 +285,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
   },
 
   toggleReceivedStatus: async (id) => {
+    customerReadVersion++;
     const customer = get().customers.find(c => c.id === id);
     if (!customer) return;
     const newStatus = customer.status === 'Đã nhận quà' ? 'Chưa nhận quà' : 'Đã nhận quà';

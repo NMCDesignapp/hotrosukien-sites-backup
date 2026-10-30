@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { subscribeCommands } from '@/lib/command-feed';
 import { usePathname } from 'next/navigation';
 import { AppLoadingScreen } from './AppLoadingScreen';
 
@@ -23,24 +24,7 @@ export function AppShell({ children }: Props) {
   useEffect(() => {
     if (!DISPLAY_PATHS.has(pathname)) return;
 
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let controller: AbortController | null = null;
-
-    const scheduleNext = () => {
-      if (!stopped) timer = setTimeout(poll, document.hidden ? 15000 : 1000);
-    };
-
-    const poll = async () => {
-      try {
-        controller = new AbortController();
-        const response = await fetch('/api/commands', {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        const data = await response.json<any>().catch(() => ({}));
-        if (!response.ok || !data?.success || !Array.isArray(data.commands)) return;
-
+    return subscribeCommands(async (data) => {
         for (const cmd of data.commands) {
           if (cmd?.command !== NAV_COMMAND || !cmd?.id) continue;
           if (processedNavIds.current.has(cmd.id)) continue;
@@ -69,24 +53,12 @@ export function AppShell({ children }: Props) {
             return;
           }
         }
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          console.error('Remote display navigation sync failed:', error);
-        }
-      } finally {
-        scheduleNext();
-      }
-    };
-
-    void poll();
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-      controller?.abort();
-    };
+    });
   }, [pathname]);
 
-  if (isLoginPage) return children;
+  // Remote owns its lightweight loading/error state; avoid preloading all
+  // projector datasets and blocking the controller behind the splash screen.
+  if (isLoginPage || pathname === '/remote') return children;
   if (!isReady) return <AppLoadingScreen onComplete={handleComplete} />;
 
   return children;
