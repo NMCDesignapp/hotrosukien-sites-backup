@@ -557,8 +557,8 @@ export default function RemotePage() {
               </div>
               <input aria-label="Ghi chú khách hàng" placeholder="Ghi chú (tùy chọn)" value={formNote} onChange={e => setFormNote(e.target.value)} />
               {!(editingCustomer && editingCustomer.status === 'Đã nhận quà') && <div className="rs-form-status">
-                <button type="button" aria-pressed={formStatus === 'Chưa nhận quà'} onClick={() => setFormStatus('Chưa nhận quà')}>{isRecruitment ? 'Tham dự' : 'Chưa nhận quà'}</button>
-                <button type="button" aria-pressed={formStatus === 'Không nhận quà'} onClick={() => setFormStatus('Không nhận quà')}>{isRecruitment ? 'Không tham dự' : 'Không nhận quà'}</button>
+                <button type="button" data-tone="amber" aria-pressed={formStatus === 'Chưa nhận quà'} onClick={() => setFormStatus('Chưa nhận quà')}>{isRecruitment ? 'Tham dự' : 'Chưa nhận quà'}</button>
+                <button type="button" data-tone="red" aria-pressed={formStatus === 'Không nhận quà'} onClick={() => setFormStatus('Không nhận quà')}>{isRecruitment ? 'Không tham dự' : 'Không nhận quà'}</button>
               </div>}
               <button type="submit" className="rs-primary" disabled={isSavingCustomer}>{isSavingCustomer ? 'Đang lưu…' : editingCustomer ? 'Cập nhật' : isRecruitment ? 'Thêm ứng viên' : 'Thêm khách hàng'}</button>
             </form>
@@ -572,12 +572,13 @@ export default function RemotePage() {
                 <select aria-label="Lọc quà danh sách Remote" disabled={isRecruitment} value={giftFilter} onChange={e => setGiftFilter(e.target.value)}><option value="">Tất cả quà</option>{giftTiers.map(t => <option key={t.id} value={t.giftName}>{t.giftName}</option>)}</select>
               </div>
               {sortedCustomers.length === 0 ? <p className="rs-empty">{customers.length ? 'Không có kết quả phù hợp bộ lọc.' : isRecruitment ? 'Chưa có ứng viên.' : 'Chưa có khách hàng.'}</p> : sortedCustomers.map(c => (
-                <article key={c.id} className="rs-customer" data-customer-id={c.id} aria-busy={pendingCustomers.has(c.id)}>
+                <article key={c.id} className="rs-customer" data-status={c.status} data-customer-id={c.id} aria-busy={pendingCustomers.has(c.id)}>
                   <div className="rs-customer-top"><div className="rs-identity"><strong>{titleCase(c.name)}</strong><span>{isRecruitment ? 'CQL' : 'TVV'}: {titleCase(c.advisor) || '—'}</span></div><div className="rs-row-actions"><button className="rs-icon" type="button" onClick={() => startEdit(c)} aria-label={`Sửa ${c.name}`}><Edit3 /></button><button className="rs-icon rs-danger-icon" type="button" onClick={() => { if (confirm(`Xóa ${c.name}?`)) void deleteCustomer(c.id); }} aria-label={`Xóa ${c.name}`}><Trash2 /></button></div></div>
                   {!isRecruitment && <div className="rs-customer-details"><b>{c.investmentFee} <i>Trđ</i></b><span><Gift />{getGiftByFee(c.investmentFee) || 'Chưa có quà phù hợp'}</span></div>}
+                  <span className="rs-status-badge" data-status={c.status}>{c.status === 'Đã nhận quà' ? <Check /> : c.status === 'Không nhận quà' ? <X /> : <History />}{isRecruitment ? (c.status === 'Không nhận quà' ? 'Không tham dự' : recruitmentSettings.attendanceTitle) : c.status}</span>
                   {c.note && <p className="rs-note">{c.note}</p>}
                   {!isRecruitment && <div className="rs-markers" aria-label={`Màu đánh dấu cho ${c.name}`}>{(['green', 'pink', 'yellow'] as const).map(color => <button type="button" key={color} data-marker={color} disabled={pendingCustomers.has(c.id)||!feedOnline} aria-pressed={c.mcHighlight === color} aria-label={`${c.mcHighlight === color ? 'Tắt' : 'Bật'} đánh dấu ${color === 'green' ? 'xanh lá' : color === 'pink' ? 'hồng' : 'vàng'} cho ${c.name}`} onClick={() => void setMcHighlight(c.id, color)}>{c.mcHighlight === color && <Check />}</button>)}</div>}
-                  <div className="rs-customer-status">{statusOptions.map(status => <button key={status.value} type="button" data-status={status.value} disabled={pendingCustomers.has(c.id)||!feedOnline} aria-pressed={c.status === status.value} onClick={() => void setStatus(c.id, status.value)}>{status.label}</button>)}</div>
+                  <div className="rs-customer-status">{statusOptions.map(status => <button key={status.value} type="button" data-status={status.value} disabled={pendingCustomers.has(c.id)||!feedOnline} aria-pressed={c.status === status.value} onClick={() => void setStatus(c.id, status.value)}>{c.status === status.value && <Check aria-hidden="true" />}{status.label}</button>)}</div>
                 </article>
               ))}
             </section>
@@ -585,7 +586,7 @@ export default function RemotePage() {
           <div hidden={!settingsOpen} id="remote-control" role="tabpanel" aria-labelledby="tab-control">
             <div className="rs-mode" aria-label="Loại sự kiện"><button aria-pressed={!isRecruitment} onClick={() => void switchEventMode('CUSTOMER')}>HNKH</button><button aria-pressed={isRecruitment} onClick={() => void switchEventMode('RECRUITMENT')}>Sự kiện TD</button></div>
             <div className="rs-stats"><span>{isRecruitment ? 'UV' : 'KH'}: <b>{customers.length}</b></span><span>{isRecruitment ? 'Tham dự' : 'Phí'}: <b>{isRecruitment ? countChuaNhan : totalFee + ' Trđ'}</b></span><span>{isRecruitment ? 'Vắng' : 'Quà'}: <b>{isRecruitment ? countKhongNhan : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(totalGiftValue / 1e6) + ' Trđ'}</b></span></div>
-            <p className="rs-status-counts">{isRecruitment ? `Tham dự ${countChuaNhan} · Không tham dự ${countKhongNhan}` : `Chưa nhận ${countChuaNhan} · Đã nhận ${customers.filter(c => c.status === 'Đã nhận quà').length} · Không nhận ${countKhongNhan}`}</p>
+            <div className="rs-status-counts"><span data-tone="amber">{isRecruitment ? 'Tham dự' : 'Chưa nhận'} <b>{countChuaNhan}</b></span>{!isRecruitment && <span data-tone="green">Đã nhận <b>{customers.filter(c => c.status === 'Đã nhận quà').length}</b></span>}<span data-tone="red">{isRecruitment ? 'Không tham dự' : 'Không nhận'} <b>{countKhongNhan}</b></span></div>
             <section className="rs-section"><h2><Diamond />Quay số</h2><div className="rs-spin-row"><button className="rs-spin rs-spin-start" onClick={() => void sendCommand('START_SPIN')}><Play />QUAY</button><button className="rs-spin rs-spin-stop" onClick={() => void sendCommand('STOP_SPIN')}><Pause />DỪNG</button><button className="rs-icon" title="Đặt lại kết quả quay số" aria-label="Đặt lại kết quả quay số" onClick={() => void confirmedCommand('RESET_WINNERS', 'Đặt lại danh sách trúng giải hiện tại?')}><RotateCcw /></button></div></section>
             <div className="rs-utilities" aria-label="Tiện ích điều khiển">
               <button className="rs-icon" title="Đồng bộ dữ liệu Remote" aria-label="Đồng bộ dữ liệu Remote" onClick={() => void loadAll()}><RefreshCw /><small>Đồng bộ</small></button>
@@ -604,7 +605,7 @@ export default function RemotePage() {
 
             <section className="rs-section"><h2><Send />Thao tác hàng loạt</h2><div className="rs-bulk"><button onClick={() => void confirmedCommand('MARK_ALL_RECEIVED', isRecruitment ? 'Đánh dấu tất cả tham dự?' : 'Đánh dấu tất cả đã nhận quà?')}><Check />{isRecruitment ? 'Tất cả tham dự' : 'Tất cả đã nhận'}</button><button onClick={() => void confirmedCommand('MARK_ALL_NOT_RECEIVED', isRecruitment ? 'Bỏ đánh dấu tất cả tham dự?' : 'Đánh dấu tất cả chưa nhận quà?')}><X />{isRecruitment ? 'Tất cả không dự' : 'Tất cả chưa nhận'}</button></div></section>
             <section className="rs-section rs-settings"><h2><Settings />Cài đặt sự kiện</h2><SettingsModal remote onSaved={() => { void loadAll(); }} /><details><summary><Gift />Khung quà tặng <span>{giftTiers.length}</span></summary>{giftTiers.map(t => <div className="rs-setting-row" key={t.id}><span>{t.giftName}<small>{t.minFee}–{t.maxFee} Trđ</small></span><b>{formatVND(t.giftValue)}</b></div>)}</details><details><summary><Crown />Giải quay số <span>{drawPrizes.length}</span></summary>{drawPrizes.map(p => <div className="rs-setting-row" key={p.id}><span>{p.name}<small>{p.gift}</small></span><b>×{p.quantity}</b></div>)}</details></section>
-            <section className="rs-section rs-links"><a href="/"><Users />Màn hình danh sách</a><a href="/lucky-draw"><Diamond />Màn hình quay số</a><a href="/downloads/Remote-NMC-Sites-2.1.1.apk" download>Tải APK Android 2.1</a></section>
+            <section className="rs-section rs-links"><a href="/"><Users />Màn hình danh sách</a><a href="/lucky-draw"><Diamond />Màn hình quay số</a><a href="/downloads/Remote-NMC-Sites-2.1.1.apk" download>Tải APK Android 2.1.1</a></section>
           </div>
         </>}
       </main>

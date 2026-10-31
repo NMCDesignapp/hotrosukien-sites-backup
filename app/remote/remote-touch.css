@@ -33,3 +33,56 @@
 @media(prefers-reduced-motion:reduce){.remote-silver *{transition:none!important;animation:none!important}}
 .remote-silver .rs-danger-icon svg{color:#af4155!important}.remote-silver .rs-settings>button span,.remote-silver .rs-settings>button svg{color:#29465e!important}.rs-load-error{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;background:#fff0e9;color:#9b4523;border-radius:10px;font-size:12px;margin-block:12px}
 .remote-silver .rs-utilities{margin-top:14px}.remote-silver .rs-utilities .rs-icon{display:flex;flex-direction:column;justify-content:center;gap:5px;height:60px}.remote-silver .rs-utilities small{font-size:10px;line-height:1.2;font-weight:600}.remote-silver .rs-links{flex-wrap:wrap}
+
+/* Semantic action colors scoped to the Remote controller. */
+.remote-silver{--rs-green:#087b4e;--rs-red:#c83445;--rs-amber:#ffc84a;--rs-blue:#1768ba}
+.remote-silver .rs-customer{margin-top:12px;padding:14px 12px;border:1px solid #dce5ed;border-left:4px solid #eab234;border-radius:12px;background:#fff}
+.remote-silver .rs-customer[data-status='Đã nhận quà']{border-left-color:var(--rs-green)}
+.remote-silver .rs-customer[data-status='Không nhận quà']{border-left-color:var(--rs-red)}
+.remote-silver .rs-identity strong{font-size:16px;font-weight:750;color:#142e45}
+.remote-silver .rs-status-badge{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:750;line-height:1.4;background:#fff0c2;color:#784c00}
+.remote-silver .rs-status-badge svg{width:13px;height:13px;stroke-width:2.5}
+.remote-silver .rs-status-badge[data-status='Đã nhận quà']{background:#d9f4e5;color:#086c45}
+.remote-silver .rs-status-badge[data-status='Không nhận quà']{background:#ffe0e5;color:#aa2336}
+.remote-silver .rs-customer-status{gap:7px;margin-top:12px}
+.remote-silver .rs-customer-status button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:46px;font-size:11px;font-weight:750;border-width:1px!important;transition:background .15s,box-shadow .15s}
+.remote-silver .rs-customer-status button svg{width:14px;height:14px;stroke-width:3}
+.remote-silver .rs-customer-status [data-status='Đã nhận quà']{background:#e2f6eb!important;color:#076b43!important;border-color:#a2d7bc!important}
+.remote-silver .rs-customer-status [data-status='Chưa nhận quà']{background:#fff2ce!important;color:#805100!important;border-color:#eac365!important}
+.remote-silver .rs-customer-status [data-status='Không nhận quà']{background:#ffe7eb!important;color:#af2338!important;border-color:#eca5b2!important}
+.remote-silver .rs-customer-status [aria-pressed=true][data-status='Đã nhận quà']{background:var(--rs-green)!important;color:#fff!important;border-color:var(--rs-green)!important;box-shadow:0 3px 8px #087b4e30!important}
+.remote-silver .rs-customer-status [aria-pressed=true][data-status='Chưa nhận quà']{background:var(--rs-amber)!important;color:#513200!important;border-color:#e4a821!important;box-shadow:0 3px 8px #c6952730!important}
+.remote-silver .rs-customer-status [aria-pressed=true][data-status='Không nhận quà']{background:var(--rs-red)!important;color:#fff!important;border-color:var(--rs-red)!important;box-shadow:0 3px 8px #c8344530!important}
+.remote-silver .rs-status-counts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 16px!important}
+.remote-silver .rs-status-counts span{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:7px;font-size:11px;font-weight:600}
+.remote-silver [data-tone=green]{background:#dcf4e6;color:#086440}.remote-silver [data-tone=amber]{background:#fff0c5;color:#795000}.remote-silver [data-tone=red]{background:#ffe1e7;color:#a72739}
+.remote-silver .rs-status-counts b{font-size:13px;font-weight:800}
+.remote-silver .rs-spin-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:10px}
+.remote-silver .rs-spin-row .rs-spin{height:76px;min-height:76px;border-radius:14px!important;font-size:20px;letter-spacing:.035em;border-width:1px!important}
+.remote-silver .rs-spin-row .rs-spin svg{width:25px;height:25px;stroke-width:2.4}
+.remote-silver button.rs-spin-start{background:#078552!important;color:#fff!important;border-color:#057347!important;box-shadow:0 5px 0 #05603d,0 8px 16px #07855220!important}
+.remote-silver button.rs-spin-stop{background:#d53748!important;color:#fff!important;border-color:#bc2b3b!important;box-shadow:0 5px 0 #9f2433,0 8px 16px #c8344520!important}
+.remote-silver .rs-spin-row button:active{transform:translateY(3px);box-shadow:0 2px 0 #17324730!important}
+.remote-silver .rs-spin-row>.rs-icon{height:76px;background:#fff0c5!important;color:#8a5900!important;border-color:#eac66b!important}
+.remote-silver .rs-utilities{gap:9px}
+.remote-silver .rs-utilities .rs-icon{height:66px;border-width:1px!important;border-radius:12px!important;gap:6px}
+.remote-silver .rs-utilities small{font-size:11px;font-weight:750}
+.remote-silver .rs-utilities :is([aria-label='Đồng bộ dữ liệu Remote'],[aria-label='Đồng bộ màn hình chiếu']){background:#e0efff!important;color:#145fa7!important;border-color:#b5d4f5!important}
+.remote-silver .rs-utilities [aria-label='Kiểm tra kết nối']{background:#ddf5e8!important;color:#0c724a!important;border-color:#a7dcbf!important}
+.remote-silver .rs-utilities :is([aria-label='Bật hoặc tắt ảnh 1'],[aria-label='Bật hoặc tắt ảnh 2']){background:#ece6ff!important;color:#6240b2!important;border-color:#cfc0f3!important}
+.remote-silver .rs-utilities [aria-label='Hoàn tác thao tác gần nhất']{background:#fff0c5!important;color:#8a5700!important;border-color:#ebcd80!important}
+.remote-silver .rs-utilities a{background:#e0f2f6!important;color:#12697d!important;border-color:#afd3df!important}
+.remote-silver .rs-bulk button:first-child{background:#087b4e!important;color:#fff!important;border-color:#087b4e!important}
+.remote-silver .rs-bulk button:last-child{background:#ffc84a!important;color:#513200!important;border-color:#e6af2f!important}
+.remote-silver .rs-wide{background:#1768ba!important;color:#fff!important;border-color:#1768ba!important;min-height:48px!important}
+.remote-silver .rs-mode [aria-pressed=true]{background:#1768ba!important;color:#fff!important;border-color:#1768ba!important}
+.remote-silver .rs-form-status [data-tone=amber]{background:#fff2ce!important;color:#805100!important;border-color:#eac365!important}
+.remote-silver .rs-form-status [aria-pressed=true][data-tone=amber]{background:#ffc84a!important;color:#513200!important;border-color:#daa12b!important}
+.remote-silver .rs-form-status [data-tone=red]{background:#ffe7eb!important;color:#af2338!important;border-color:#eca5b2!important}
+.remote-silver .rs-form-status [aria-pressed=true][data-tone=red]{background:#c83445!important;color:#fff!important;border-color:#c83445!important}
+.remote-silver .rs-markers [data-marker=green]{background:#8be2b0!important;border-color:#60bd88!important;--marker-color:#087b4e}
+.remote-silver .rs-markers [data-marker=pink]{background:#f8b1cb!important;border-color:#dd85a5!important;--marker-color:#a32d58}
+.remote-silver .rs-markers [data-marker=yellow]{background:#ffdb70!important;border-color:#dfb33e!important;--marker-color:#946100}
+.remote-silver .rs-row-actions .rs-danger-icon{background:#ffe7eb!important;color:#af2338!important;border-color:#efbcc6!important}
+.remote-silver .rs-row-actions .rs-icon:not(.rs-danger-icon){background:#e4effc!important;color:#1768ba!important;border-color:#c0d9f3!important}
+@media(max-width:350px){.remote-silver .rs-customer{padding:12px 8px}.remote-silver .rs-customer-status{gap:4px}.remote-silver .rs-customer-status button{font-size:10px;padding-inline:3px}.remote-silver .rs-spin-row{gap:7px}.remote-silver .rs-spin-row .rs-spin{font-size:18px}}
