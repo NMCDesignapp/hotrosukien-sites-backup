@@ -86,3 +86,5 @@
 .remote-silver .rs-row-actions .rs-danger-icon{background:#ffe7eb!important;color:#af2338!important;border-color:#efbcc6!important}
 .remote-silver .rs-row-actions .rs-icon:not(.rs-danger-icon){background:#e4effc!important;color:#1768ba!important;border-color:#c0d9f3!important}
 @media(max-width:350px){.remote-silver .rs-customer{padding:12px 8px}.remote-silver .rs-customer-status{gap:4px}.remote-silver .rs-customer-status button{font-size:10px;padding-inline:3px}.remote-silver .rs-spin-row{gap:7px}.remote-silver .rs-spin-row .rs-spin{font-size:18px}}
+.remote-silver .rs-section button.rs-wide{background:#1768ba!important;color:#fff!important;border-color:#1768ba!important}
+.remote-silver button.rs-add-toggle,.remote-silver .rs-form button.rs-primary{background:#1768ba!important;color:#fff!important;border-color:#1768ba!important}

@@ -594,7 +594,7 @@ export default function RemotePage() {
               <button className="rs-icon" title="Kiểm tra kết nối" aria-label="Kiểm tra kết nối" disabled={utilityBusy} onClick={() => void checkConnection()}><MonitorCheck /><small>Kết nối</small></button>
               <button className="rs-icon" title="Bật/tắt ảnh 1" aria-label="Bật hoặc tắt ảnh 1" onClick={() => void sendCommand('TOGGLE_IMAGE_1')}><ImageIcon /><small>Ảnh 1</small></button>
               <button className="rs-icon" title="Bật/tắt ảnh 2" aria-label="Bật hoặc tắt ảnh 2" onClick={() => void sendCommand('TOGGLE_IMAGE_2')}><ImageIcon /><small>Ảnh 2</small></button>
-              <button className="rs-icon" title="Hoàn tác" aria-label="Hoàn tác thao tác gần nhất" disabled={utilityBusy} onClick={() => void undoLastAction()}><RotateCcw /></button>
+              <button className="rs-icon" title="Hoàn tác" aria-label="Hoàn tác thao tác gần nhất" disabled={utilityBusy} onClick={() => void undoLastAction()}><RotateCcw /><small>Hoàn tác</small></button>
               <a className="rs-icon" href="/history" title="Lịch sử sự kiện" aria-label="Lịch sử sự kiện"><History /><small>Lịch sử</small></a>
             </div>
             {checkResult && <p className="rs-check-result" role="status">{checkResult}</p>}
