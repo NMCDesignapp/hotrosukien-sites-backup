@@ -1,86 +1,67 @@
 package vn.nmc.hotrosukien.remote.sites;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
-import android.content.pm.ResolveInfo;
 import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.net.http.SslError;
+import android.view.View;
 import android.view.Gravity;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import java.util.List;
+import android.webkit.*;
+import android.widget.*;
 
-/** The trusted browser owns ChatGPT credentials; no cookies, passwords or
- * Sites service-access credentials are stored or embedded in this APK. */
+/** Embedded controller. The event server owns password validation and sessions;
+ * this app contains no password, access token or ChatGPT dependency. */
 public final class MainActivity extends Activity {
-    private static final String REMOTE="https://nmc-ho-tro-su-kien.chaunm1101.chatgpt.site/remote?client=android";
-    private static final int NAVY=0xff172e43, BLUE=0xff1c6b9f, MUTED=0xff637588;
-    private final Handler handler=new Handler(Looper.getMainLooper());
-    private ConnectivityManager connectivity;
-    private ConnectivityManager.NetworkCallback networkCallback;
-    private TextView network;
-    private Button launch;
-    private boolean opened, destroyed;
+    private static final String BASE="https://nmc-ho-tro-su-kien.chaunm1101.chatgpt.site";
+    private WebView web;
+    private ProgressBar progress;
+    private LinearLayout errorPanel;
+    private ValueCallback<Uri[]> fileCallback;
+    private boolean destroyed;
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setStatusBarColor(NAVY);getWindow().setNavigationBarColor(0xffeef2f6);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setGravity(Gravity.CENTER_VERTICAL);root.setPadding(dp(26),dp(28),dp(26),dp(28));root.setBackgroundColor(0xffeef2f6);root.setFitsSystemWindows(true);setContentView(root);
-        TextView mark=text("NMC",32,BLUE);mark.setTypeface(null,Typeface.BOLD);root.addView(mark);
-        TextView title=text("Điều khiển sự kiện",27,NAVY);title.setTypeface(null,Typeface.BOLD);root.addView(title);
-        TextView subtitle=text("Danh sách khách hàng · Quay thưởng · Màn hình chiếu",15,MUTED);subtitle.setPadding(0,dp(12),0,dp(25));root.addView(subtitle);
-        network=text("Đang kiểm tra kết nối…",13,MUTED);network.setPadding(0,0,0,dp(18));network.setAccessibilityLiveRegion(1);root.addView(network);
-        launch=new Button(this);launch.setText("MỞ REMOTE");launch.setTextColor(Color.WHITE);launch.setTextSize(15);launch.setAllCaps(false);launch.setBackground(background(BLUE));launch.setOnClickListener(v->openRemote());root.addView(launch,new LinearLayout.LayoutParams(-1,dp(54)));
-        TextView info=text("Đăng nhập bằng tài khoản ChatGPT đã được cấp quyền. Phiên đăng nhập được giữ trong trình duyệt bảo mật trên điện thoại.",14,MUTED);info.setPadding(0,dp(20),0,dp(10));root.addView(info);
-        TextView privacy=text("Không lưu mật khẩu trong APK. Dữ liệu sự kiện được lưu trên Sites.",12,MUTED);privacy.setPadding(0,dp(8),0,dp(20));root.addView(privacy);
-        TextView version=text("Remote NMC Sites 2.0.0 · Android 8+",11,MUTED);root.addView(version);
-        connectivity=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-        networkCallback=new ConnectivityManager.NetworkCallback(){@Override public void onAvailable(Network n){handler.post(()->refreshNetwork());}@Override public void onLost(Network n){handler.post(()->refreshNetwork());}@Override public void onCapabilitiesChanged(Network n,NetworkCapabilities c){handler.post(()->refreshNetwork());}};
-        try{connectivity.registerDefaultNetworkCallback(networkCallback);}catch(RuntimeException ignored){}
-        refreshNetwork();
-        opened=saved!=null&&saved.getBoolean("opened",false);
-        if(!opened&&online())handler.postDelayed(()->{if(!destroyed)openRemote();},250);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().setStatusBarColor(0xff172e43);getWindow().setNavigationBarColor(0xffeef2f6);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xffeef2f6);root.setFitsSystemWindows(true);setContentView(root);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress,new LinearLayout.LayoutParams(-1,dp(2)));
+        FrameLayout content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        web=new WebView(this);web.setBackgroundColor(0xffeef2f6);web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setSafeBrowsingEnabled(true);settings.setUseWideViewPort(true);settings.setLoadWithOverviewMode(true);settings.setTextZoom(100);settings.setSupportZoom(false);settings.setMediaPlaybackRequiresUserGesture(true);settings.setUserAgentString(settings.getUserAgentString()+" NMCRemote/2.1.0");
+        CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){if(!request.isForMainFrame())return false;Uri uri=request.getUrl();if(sameSite(uri))return false;if(request.hasGesture()&&"https".equals(uri.getScheme())){try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(ActivityNotFoundException ignored){}}return true;}
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){progress.setVisibility(View.VISIBLE);}
+            @Override public void onPageFinished(WebView view,String url){progress.setVisibility(View.GONE);CookieManager.getInstance().flush();}
+            @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){if(request.isForMainFrame())showError();}
+            @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){if(request.isForMainFrame()&&response.getStatusCode()>=400)showError();}
+            @Override public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError error){handler.cancel();showError();}
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){new AlertDialog.Builder(MainActivity.this).setTitle("Mở lại Remote").setMessage("Bộ hiển thị vừa dừng. Dữ liệu sự kiện vẫn được lưu trên máy chủ.").setPositiveButton("Mở lại",(d,w)->recreate()).setCancelable(false).show();return true;}
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public void onProgressChanged(WebView view,int value){progress.setProgress(value);if(value==100)progress.setVisibility(View.GONE);}
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){if(fileCallback!=null)fileCallback.onReceiveValue(null);fileCallback=callback;Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");String[] accepts=params.getAcceptTypes();if(accepts!=null&&accepts.length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,accepts);try{startActivityForResult(intent,41);}catch(ActivityNotFoundException e){fileCallback.onReceiveValue(null);fileCallback=null;}return true;}
+        });
+        web.setDownloadListener((url,userAgent,disposition,mime,length)->{Uri uri=Uri.parse(url);if(sameSite(uri)){try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(ActivityNotFoundException ignored){}}});
+        content.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        errorPanel=new LinearLayout(this);errorPanel.setOrientation(LinearLayout.VERTICAL);errorPanel.setGravity(Gravity.CENTER);errorPanel.setPadding(dp(24),dp(24),dp(24),dp(24));errorPanel.setBackgroundColor(0xffeef2f6);
+        TextView error=new TextView(this);error.setText("Chưa tải được Remote.\nKiểm tra Internet rồi thử lại.");error.setTextSize(17);error.setTextColor(0xff172e43);error.setGravity(Gravity.CENTER);errorPanel.addView(error);
+        Button retry=new Button(this);retry.setText("Thử lại");retry.setOnClickListener(v->{errorPanel.setVisibility(View.GONE);web.loadUrl(BASE+"/remote");});LinearLayout.LayoutParams retryParams=new LinearLayout.LayoutParams(-1,dp(52));retryParams.topMargin=dp(20);errorPanel.addView(retry,retryParams);errorPanel.setVisibility(View.GONE);content.addView(errorPanel,new FrameLayout.LayoutParams(-1,-1));
+        if(saved==null||web.restoreState(saved)==null)web.loadUrl(BASE+"/remote");
     }
-    private boolean online(){Network n=connectivity==null?null:connectivity.getActiveNetwork();NetworkCapabilities c=n==null?null:connectivity.getNetworkCapabilities(n);return c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);}
-    private void refreshNetwork(){if(destroyed)return;boolean ok=online();network.setText(ok?"Có Internet · Sẵn sàng mở Remote":"Chưa có Internet. Kết nối mạng rồi mở Remote.");network.setTextColor(ok?0xff197451:0xffa4473e);launch.setEnabled(ok);launch.setAlpha(ok?1f:.55f);}
-    private void openRemote(){
-        if(!online()){refreshNetwork();return;}
-        Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(REMOTE));
-        Bundle extras=new Bundle();extras.putBinder("android.support.customtabs.extra.SESSION",null);
-        extras.putInt("android.support.customtabs.extra.TOOLBAR_COLOR",NAVY);
-        extras.putInt("android.support.customtabs.extra.NAVIGATION_BAR_COLOR",0xffeef2f6);
-        extras.putInt("android.support.customtabs.extra.TITLE_VISIBILITY",1);
-        extras.putInt("androidx.browser.customtabs.extra.SHARE_STATE",2);
-        extras.putBoolean("android.support.customtabs.extra.ENABLE_URLBAR_HIDING",true);
-        intent.putExtras(extras);
-        // Prefer the default browser if it supports Custom Tabs, sharing the
-        // same ChatGPT sign-in instead of an isolated WebView cookie store.
-        ResolveInfo browser=getPackageManager().resolveActivity(intent,0x00010000);
-        String preferred=browser==null?null:browser.activityInfo.packageName;
-        Intent service=new Intent("android.support.customtabs.action.CustomTabsService");
-        List<ResolveInfo> providers=getPackageManager().queryIntentServices(service,0);
-        String selected=null;
-        for(ResolveInfo p:providers)if(p.serviceInfo.packageName.equals(preferred)){selected=preferred;break;}
-        if(selected==null&&!providers.isEmpty())selected=providers.get(0).serviceInfo.packageName;
-        if(selected!=null)intent.setPackage(selected);
-        try{opened=true;startActivity(intent);}catch(ActivityNotFoundException e){network.setText("Cài hoặc cập nhật Chrome để mở Remote.");network.setTextColor(0xffa4473e);}
-    }
-    private TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(dp(3),1);return t;}
-    private GradientDrawable background(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));return d;}
+    private boolean sameSite(Uri uri){return "https".equals(uri.getScheme())&&"nmc-ho-tro-su-kien.chaunm1101.chatgpt.site".equals(uri.getHost())&&(uri.getPort()==-1||uri.getPort()==443);}
+    private void showError(){if(!destroyed){progress.setVisibility(View.GONE);errorPanel.setVisibility(View.VISIBLE);}}
     private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
-    @Override protected void onResume(){super.onResume();if(network!=null)refreshNetwork();}
-    @Override protected void onSaveInstanceState(Bundle state){state.putBoolean("opened",opened);super.onSaveInstanceState(state);}
-    @Override protected void onDestroy(){destroyed=true;handler.removeCallbacksAndMessages(null);if(connectivity!=null&&networkCallback!=null){try{connectivity.unregisterNetworkCallback(networkCallback);}catch(RuntimeException ignored){}}super.onDestroy();}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==41&&fileCallback!=null){fileCallback.onReceiveValue(result==RESULT_OK?WebChromeClient.FileChooserParams.parseResult(result,data):null);fileCallback=null;}}
+    @Override protected void onSaveInstanceState(Bundle state){if(web!=null)web.saveState(state);super.onSaveInstanceState(state);}
+    @Override protected void onPause(){super.onPause();if(web!=null){CookieManager.getInstance().flush();web.onPause();}}
+    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
+    @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+    @Override protected void onDestroy(){destroyed=true;if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(web!=null){web.stopLoading();web.destroy();web=null;}super.onDestroy();}
 }

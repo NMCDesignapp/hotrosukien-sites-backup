@@ -20,7 +20,7 @@ function schedule(delay:number){if(timer)clearTimeout(timer);if(active)timer=set
 async function poll(){if(!active||controller)return;const run=generation;
   if(!navigator.onLine){publishHealth({...health,connected:false,error:'Không có Internet'});schedule(3000);return;}
   controller=new AbortController();const request=controller;const timeout=setTimeout(()=>request.abort(),6000);
-  try{const response=await fetch('/api/commands',{cache:'no-store',signal:request.signal});if(!response.ok)throw Error(response.status===401||response.status===403?'Cần đăng nhập lại':'Chưa kết nối được máy chủ');
+  try{const response=await fetch('/api/commands',{cache:'no-store',signal:request.signal});if(response.status===401&&location.pathname!=='/login'){location.replace('/login?from='+encodeURIComponent(location.pathname+location.search));return;}if(!response.ok)throw Error(response.status===401||response.status===403?'Cần đăng nhập lại':'Chưa kết nối được máy chủ');
     const frame=await response.json<CommandFrame>();if(!frame.success||!Array.isArray(frame.commands))throw Error('Phản hồi đồng bộ chưa hợp lệ');
     if(run!==generation)return;
     // A reconnect must not start a draw or toggle a projector with an old tap.

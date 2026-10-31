@@ -242,9 +242,9 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      window.location.assign('/signout-with-chatgpt?return_to=/');
+      await fetch('/api/auth/logout', {method:'POST'});
     } finally {
-      // Sites completes sign-out through top-level navigation.
+      window.location.assign('/login');
     }
   };
 
@@ -753,11 +753,11 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button
-                      onClick={async () => { if (isSaving || (hasUnsavedChanges && !(await persistSettings()))) return; setIsOpen(false); window.alert('Ứng dụng sử dụng tài khoản ChatGPT. Quyền truy cập được quản lý trong phần Chia sẻ của Sites.'); }}
+                      onClick={async () => { if (isSaving || (hasUnsavedChanges && !(await persistSettings()))) return; setIsOpen(false); setShowChangePassword(true); }}
                       className="py-2.5 px-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2"
                       style={{ background: 'rgba(167,139,250,0.14)', border: '1px solid rgba(167,139,250,0.35)', color: '#c4b5fd' }}
                     >
-                      <ShieldCheck className="w-4 h-4" /> Quyền truy cập
+                      <ShieldCheck className="w-4 h-4" /> Đổi mật khẩu
                     </button>
                     <button
                       onClick={handleLogout}

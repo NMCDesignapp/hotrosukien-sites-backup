@@ -1,2 +1,2 @@
 import { NextResponse } from 'next/server';
-export async function POST(){ return NextResponse.json({success:false,error:'Ứng dụng sử dụng đăng nhập ChatGPT. Quản lý quyền truy cập trong phần Chia sẻ.'},{status:400}); }
+export async function POST(){return NextResponse.json({success:false,error:'Mật khẩu đã được thiết lập. Vui lòng đăng nhập.'},{status:403});}

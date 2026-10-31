@@ -1,0 +1,15 @@
+import { env } from 'cloudflare:workers';
+import { query, statement } from './sites-db';
+
+export const COOKIE='nmc_event_session';
+export const SESSION_SECONDS=30*24*60*60;
+export function settings(){return env as unknown as {SESSION_SECRET?:string;INITIAL_PASSWORD_HASH?:string};}
+const hex=(bytes:ArrayBuffer)=>Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+const unhex=(s:string)=>Uint8Array.from(s.match(/.{2}/g)||[],v=>parseInt(v,16));
+export async function hashPassword(password:string){const salt=hex(crypto.getRandomValues(new Uint8Array(16)).buffer);const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},key,256);return 'pbkdf2:100000:'+salt+':'+hex(bits);}
+export async function verifyPassword(password:string,hash:string){try{const [algorithm,iterations,salt,expected]=hash.split(':');if(algorithm!=='pbkdf2'||!/^\d+$/.test(iterations)||!expected||expected.length!==64)return false;const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:Number(iterations),hash:'SHA-256'},key,256);const actual=hex(bits);let mismatch=0;for(let i=0;i<actual.length;i++)mismatch|=actual.charCodeAt(i)^expected.charCodeAt(i);return mismatch===0;}catch{return false;}}
+export async function ensurePassword(){const initial=settings().INITIAL_PASSWORD_HASH;if(!initial)throw Error('Chưa cấu hình mật khẩu ứng dụng');await statement(`INSERT INTO AppConfig(id,passwordHash) VALUES('default',?) ON CONFLICT(id) DO UPDATE SET passwordHash=COALESCE(AppConfig.passwordHash,excluded.passwordHash)`,[initial]).run();return (await query<{passwordHash:string;failedLoginAttempts:number;lockedUntil:string|null}>("SELECT passwordHash,failedLoginAttempts,lockedUntil FROM AppConfig WHERE id='default'"))[0];}
+async function key(hash:string){const secret=settings().SESSION_SECRET;if(!secret||secret.length<32)throw Error('Missing session key');return crypto.subtle.importKey('raw',new TextEncoder().encode(secret+'|'+hash),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);}
+export async function createToken(hash:string){const payload=String(Date.now()+SESSION_SECONDS*1000)+'.'+crypto.randomUUID();return payload+'.'+hex(await crypto.subtle.sign('HMAC',await key(hash),new TextEncoder().encode(payload)));}
+export async function validToken(token:string,hash:string){try{const parts=token.split('.');if(parts.length!==3||!/^\d+$/.test(parts[0])||Number(parts[0])<=Date.now()||Number(parts[0])>Date.now()+SESSION_SECONDS*1000+60000||!/^[a-f0-9]{64}$/.test(parts[2]))return false;return await crypto.subtle.verify('HMAC',await key(hash),unhex(parts[2]),new TextEncoder().encode(parts[0]+'.'+parts[1]));}catch{return false;}}
+export const cookieOptions={httpOnly:true,secure:true,sameSite:'strict' as const,path:'/',maxAge:SESSION_SECONDS};
