@@ -33,9 +33,12 @@ const robotoCondensed = Roboto_Condensed({
 
 export const metadata: Metadata = {
   title: "NMC – Hỗ trợ sự kiện",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Hỗ trợ sự kiện", statusBarStyle: "black-translucent" },
   description: "Ứng dụng quản lý sự kiện đầu tư và khách hàng",
   icons: {
-    icon: "/favicon.svg",
+    icon: "/icon.svg",
+    apple: "/pwa/icon-192.png",
   },
 };
 

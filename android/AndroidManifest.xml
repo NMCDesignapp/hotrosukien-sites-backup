@@ -1,9 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.nmc.hotrosukien.remote.sites" android:versionCode="210" android:versionName="2.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.nmc.hotrosukien.remote.sites" android:versionCode="211" android:versionName="2.1.1">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <queries><intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent><intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent></queries>
-  <application android:label="Remote NMC" android:icon="@drawable/ic_remote" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:supportsRtl="true">
+  <application android:label="Remote Sự Kiện" android:icon="@drawable/ic_remote" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:supportsRtl="true">
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>

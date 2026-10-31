@@ -1,4 +1,4 @@
-param([string]$ToolRoot=(Join-Path $PSScriptRoot '../../android-tools'),[string]$OutputPath=(Join-Path $PSScriptRoot '../../../outputs/Remote-NMC-Sites-2.1.0.apk'))
+param([string]$ToolRoot=(Join-Path $PSScriptRoot '../../android-tools'),[string]$OutputPath=(Join-Path $PSScriptRoot '../../../outputs/Remote-NMC-Sites-2.1.1.apk'))
 $ErrorActionPreference='Stop'
 $toolPath=[IO.Path]::GetFullPath($ToolRoot)
 $jdkPath=(Get-ChildItem -LiteralPath (Join-Path $toolPath 'jdk') -Directory | Select-Object -First 1).FullName

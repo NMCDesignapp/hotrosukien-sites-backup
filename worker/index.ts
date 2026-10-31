@@ -6,7 +6,7 @@ import { COOKIE, validToken } from '../lib/own-auth';
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url=new URL(request.url);
-    const publicPath=url.pathname==='/login'||['/api/auth/login','/api/auth/status','/api/auth/setup'].includes(url.pathname)||url.pathname.startsWith('/downloads/')||url.pathname.startsWith('/_next/')||/^\/(favicon\.svg|icon\.svg|logo\.png|robots\.txt)$/.test(url.pathname);
+    const publicPath=url.pathname==='/login'||['/manifest.webmanifest','/sw.js'].includes(url.pathname)||url.pathname.startsWith('/pwa/')||['/api/auth/login','/api/auth/status','/api/auth/setup'].includes(url.pathname)||url.pathname.startsWith('/downloads/')||url.pathname.startsWith('/_next/')||/^\/(favicon\.svg|icon\.svg|logo\.png|robots\.txt)$/.test(url.pathname);
     if(!['GET','HEAD','OPTIONS'].includes(request.method)){
       const origin=request.headers.get('origin');
       if(origin&&origin!==url.origin)return Response.json({success:false,error:'Nguồn yêu cầu không hợp lệ'},{status:403});

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { query, statement } from './sites-db';
 
 export const COOKIE='nmc_event_session';
-export const SESSION_SECONDS=30*24*60*60;
+export const SESSION_SECONDS=24*60*60;
 export function settings(){return env as unknown as {SESSION_SECRET?:string;INITIAL_PASSWORD_HASH?:string};}
 const hex=(bytes:ArrayBuffer)=>Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
 const unhex=(s:string)=>Uint8Array.from(s.match(/.{2}/g)||[],v=>parseInt(v,16));
