@@ -397,17 +397,12 @@ export function buildFullCustomerExportWorkbook(
   return workbook;
 }
 
-export function downloadFullCustomerExport(
-  customers: ExportCustomerRow[],
-  winners: ExportWinnerRow[],
-  eventInfo: ExportEventInfo = {},
-) {
-  const workbook = buildFullCustomerExportWorkbook(customers, winners, eventInfo);
-  const date = new Date();
-  const stamp = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
+export function customerExportFilename(eventInfo: ExportEventInfo) {
+  const stamp = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
+    .format(new Date()).replaceAll('-', '');
   const eventSlug = cleanFileName(eventInfo.name || '');
   const eventSuffix = eventSlug ? `-${eventSlug}` : '';
-  XLSX.writeFile(workbook, `danh-sach-khach-hang${eventSuffix}-${stamp}.xlsx`);
+  return `danh-sach-khach-hang${eventSuffix}-${stamp}.xlsx`;
 }
 
 export const LUCKY_DRAW_WINNERS_STORAGE_KEY = 'luckydraw_winners';

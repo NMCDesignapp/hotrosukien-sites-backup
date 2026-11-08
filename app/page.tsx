@@ -15,7 +15,6 @@ import { CustomerFormModal } from '@/components/investment-app/CustomerFormModal
 import { SettingsModal } from '@/components/investment-app/SettingsModal';
 import { RecruitmentSettingsModal } from '@/components/investment-app/RecruitmentSettingsModal';
 import { DeleteConfirmModal } from '@/components/investment-app/DeleteConfirmModal';
-import { downloadFullCustomerExport, readSavedWinners } from '@/lib/excel-customers';
 import { downloadRecruitmentExport } from '@/lib/excel-recruitment';
 
 type EventMode = 'CUSTOMER' | 'RECRUITMENT';
@@ -383,25 +382,7 @@ export default function InvestmentApp() {
       return;
     }
 
-    const customerRows = store.customers.map((c) => {
-      const gift = store.getGiftByFee(c.investmentFee);
-      return {
-        name: titleCase(c.name),
-        advisor: titleCase(c.advisor),
-        investmentFee: c.investmentFee,
-        giftName: gift.name,
-        giftValue: gift.value,
-        status: c.status,
-        note: c.note,
-      };
-    });
-    const winnerRows = readSavedWinners().map((w) => ({
-      customerName: titleCase(w.customerName),
-      advisor: titleCase(w.advisor),
-      prizeName: w.prizeName,
-      gift: w.gift,
-    }));
-    downloadFullCustomerExport(customerRows, winnerRows, store.eventInfo);
+    window.location.assign('/api/customer-export');
   };
 
   // Auto-scroll for desktop table (bottom to top, loop)
