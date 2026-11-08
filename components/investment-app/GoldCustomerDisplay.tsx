@@ -22,6 +22,11 @@ type Props = {
 };
 const money = (value: number) => new Intl.NumberFormat('vi-VN').format(value) + '₫';
 const names = (value: string) => value.split(/\s+/).map(word => word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : '').join(' ');
+const giftStatusLabels = new Map([
+  ['Đã nhận quà', 'Đã nhận'],
+  ['Chưa nhận quà', 'Chưa nhận'],
+  ['Không nhận quà', 'Không nhận'],
+]);
 
 export function GoldCustomerDisplay({ customers, newlyAdded, autoScroll, setAutoScroll, containerRef, rowsRef, imageSlot, setImageSlot, exportExcel }: Props) {
   const store = useInvestmentStore();
@@ -79,7 +84,19 @@ export function GoldCustomerDisplay({ customers, newlyAdded, autoScroll, setAuto
             <td><div className={`${styles.cell} ${styles.numeric}`}>{money(customer.investmentFee * 1e6)}</div></td>
             <td><div className={`${styles.cell} ${styles.gift}`}>{gift.name || '—'}</div></td>
             <td><div className={`${styles.cell} ${styles.numeric}`}>{money(gift.value)}</div></td>
-            <td><div className={`${styles.cell} ${styles.note}`}><span>{customer.note}</span><button type="button" title={customer.status === 'Đã nhận quà' ? 'Đánh dấu chưa nhận quà' : 'Đánh dấu đã nhận quà'} aria-label={`${customer.name}: ${customer.status}`} onClick={() => void store.toggleReceivedStatus(customer.id).catch(() => setError('Chưa cập nhật được trạng thái.'))} data-received={customer.status === 'Đã nhận quà'}><Check size={13} /></button></div></td>
+            <td>
+              <div className={`${styles.cell} ${styles.statusCell}`}>
+                <button
+                  type="button"
+                  className={styles.giftStatus}
+                  data-gift-status={customer.status}
+                  title={customer.status === 'Đã nhận quà' ? 'Đánh dấu chưa nhận quà' : 'Đánh dấu đã nhận quà'}
+                  onClick={() => void store.toggleReceivedStatus(customer.id).catch(() => setError('Chưa cập nhật được trạng thái.'))}
+                >
+                  {giftStatusLabels.get(customer.status) ?? (customer.status || '—')}
+                </button>
+              </div>
+            </td>
           </tr>;
         })}</tbody>
       </table>}
