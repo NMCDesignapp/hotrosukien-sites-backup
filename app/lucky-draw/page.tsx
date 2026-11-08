@@ -262,7 +262,6 @@ export default function LuckyDrawPage() {
   const [drawMode] = useState<DrawMode>('customer'); // event-polish-v2-lucky: cố định DS khách hàng tham dự theo yêu cầu giao diện
   const [winners, setWinners] = useState<Winner[]>([]);
   const winnerDisplayList = useMemo(() => [...winners].reverse(), [winners]);
-  const [wonCustomerIds, setWonCustomerIds] = useState<Set<string>>(new Set());
   const [isSpinning, setIsSpinning] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [currentWinner, setCurrentWinner] = useState<Winner | null>(null);
@@ -279,8 +278,6 @@ export default function LuckyDrawPage() {
   // Auto scroll - customer list always on, winner list manual scroll
   const [autoScroll] = useState(true);
 
-  // Track whether prizes have been initialized from store
-  const [localPrizeOverrides, setLocalPrizeOverrides] = useState<Prize[] | null>(null);
 
   const [customerSource, setCustomerSource] = useState<DrawSource>('customers');
   const [excelCustomers, setExcelCustomers] = useState<DrawParticipant[]>([]);
@@ -355,6 +352,7 @@ export default function LuckyDrawPage() {
     let migrated = false;
     const sync = (): Promise<void> => {
       if (inFlight) return inFlight;
+      const winnersAtRequest = winnersRef.current;
       inFlight = (async () => {
         try {
           const response = await fetch('/api/lucky-draw-winners', { cache: 'no-store' });
@@ -380,13 +378,14 @@ export default function LuckyDrawPage() {
             }
           }
           if (cancelled) return;
-          if (drawGenerationRef.current !== data.generation) clearDrawRef.current();
+          const generationChanged = drawGenerationRef.current !== data.generation;
+          if (generationChanged) clearDrawRef.current();
           drawGenerationRef.current = data.generation;
-          if (spinPhaseRef.current === 'idle' && JSON.stringify(winnersRef.current) !== JSON.stringify(data.winners)) {
-            setLocalPrizeOverrides(null);
-            setWinners(data.winners);
+          if (generationChanged || (spinPhaseRef.current === 'idle' && winnersRef.current === winnersAtRequest)) {
+            const serialized = JSON.stringify(data.winners);
+            if (generationChanged || JSON.stringify(winnersRef.current) !== serialized) setWinners(data.winners);
+            try { localStorage.setItem(LUCKY_DRAW_WINNERS_STORAGE_KEY, serialized); } catch {}
           }
-          try { localStorage.setItem(LUCKY_DRAW_WINNERS_STORAGE_KEY, JSON.stringify(data.winners)); } catch {}
           setWinnerSyncError('');
         } catch (error) {
           if (!cancelled) setWinnerSyncError(error instanceof Error ? error.message : 'Không đồng bộ được kết quả quay số.');
@@ -587,48 +586,6 @@ export default function LuckyDrawPage() {
     location: '',
   });
 
-  // Derive prizes from store drawPrizes
-  const prizes: Prize[] = useMemo(
-    () => localPrizeOverrides ?? (Array.isArray(store.drawPrizes) ? store.drawPrizes.map((dp) => ({
-      id: dp.id,
-      name: dp.name,
-      quantity: dp.quantity,
-      remaining: dp.quantity,
-      gift: dp.gift || '',
-    })) : []),
-    [localPrizeOverrides, store.drawPrizes],
-  );
-
-  // If the draw page reloads mid-event, winner history is restored from local/DB.
-  // Rebuild prize remaining counts from that history so a refresh cannot silently
-  // make already-awarded prize slots available again.
-  useEffect(() => {
-    if (localPrizeOverrides !== null || winners.length === 0 || !Array.isArray(store.drawPrizes) || store.drawPrizes.length === 0) return;
-
-    const normalizePrize = (value: string) => value.trim().toLocaleLowerCase('vi').replace(/\s+/g, ' ');
-    const uses = new Map<string, number>();
-    winners.forEach((winner) => {
-      if (isExcelParticipant(winner.id) !== (customerSource === 'excel')) return;
-      const key = normalizePrize(winner.prizeName);
-      uses.set(key, (uses.get(key) || 0) + 1);
-    });
-
-    const restored = store.drawPrizes.map((dp) => {
-      const key = normalizePrize(dp.name);
-      const usedForName = uses.get(key) || 0;
-      const usedHere = Math.min(Math.max(dp.quantity, 0), usedForName);
-      if (usedHere > 0) uses.set(key, usedForName - usedHere);
-      return {
-        id: dp.id,
-        name: dp.name,
-        quantity: dp.quantity,
-        remaining: Math.max(0, dp.quantity - usedHere),
-        gift: dp.gift || '',
-      };
-    });
-    setLocalPrizeOverrides(restored);
-  }, [localPrizeOverrides, winners, store.drawPrizes]);
-
   // AppShell already preloads the data. Keep a silent fallback refresh without
   // remounting or flashing the lucky-draw interface.
   useEffect(() => {
@@ -708,19 +665,6 @@ export default function LuckyDrawPage() {
     };
   }, []);
 
-  // Auto-advance to next available prize when current prize is exhausted
-  useEffect(() => {
-    if (isSpinning) return; // Don't change prize while spinning
-    const currentPrize = prizes[currentPrizeIndex];
-    if (currentPrize && currentPrize.remaining <= 0) {
-      // Find next prize with remaining > 0
-      const nextIdx = prizes.findIndex(p => p.remaining > 0);
-      if (nextIdx !== -1 && nextIdx !== currentPrizeIndex) {
-        setCurrentPrizeIndex(nextIdx);
-      }
-    }
-  }, [prizes, currentPrizeIndex, isSpinning]);
-
   // Confetti canvas setup
   useEffect(() => {
     if (confettiCanvasRef.current) {
@@ -756,10 +700,8 @@ export default function LuckyDrawPage() {
     });
   }, [participantSource]);
 
-  // Rebuild the exclusion set from restored winner history. Without this,
-  // reloading mid-event keeps the visible winner list but makes past winners
-  // eligible to be drawn again.
-  useEffect(() => {
+  // Derive eligibility from saved winners in the same render.
+  const wonCustomerIds = useMemo(() => {
     const normalize = (value: string) => value.trim().toLocaleLowerCase('vi').replace(/\s+/g, ' ');
     const restoredIds = new Set<string>();
 
@@ -793,7 +735,7 @@ export default function LuckyDrawPage() {
       if (legacy) restoredIds.add(legacy.id);
     });
 
-    setWonCustomerIds(restoredIds);
+    return restoredIds;
   }, [winners, allCustomers, customerSource]);
 
   // Available customers (not won yet)
@@ -802,9 +744,38 @@ export default function LuckyDrawPage() {
   const drawItems = drawMode === 'customer'
     ? availableCustomers.map(c => ({ id: c.id, name: c.name, advisor: c.advisor }))
     : availableAdvisors.map(a => ({ id: a, name: a, advisor: a }));
+  const prizes: Prize[] = useMemo(() => {
+    const normalizePrize = (value: string) => value.trim().toLocaleLowerCase('vi').replace(/\s+/g, ' ');
+    const uses = new Map<string, number>();
+
+    for (const winner of winners) {
+      if (isExcelParticipant(winner.id) !== (customerSource === 'excel')) continue;
+      const name = normalizePrize(winner.prizeName);
+      uses.set(name, (uses.get(name) ?? 0) + 1);
+    }
+
+    return store.drawPrizes.map(prize => {
+      const name = normalizePrize(prize.name);
+      const usedForName = uses.get(name) ?? 0;
+      const used = Math.min(prize.quantity, usedForName);
+      uses.set(name, usedForName - used);
+      return {
+        ...prize,
+        gift: prize.gift || '',
+        remaining: store.drawPrizes.length === 1 ? drawItems.length : prize.quantity - used,
+      };
+    });
+  }, [store.drawPrizes, winners, customerSource, drawItems.length]);
+
+  useEffect(() => {
+    if (isSpinning || prizes[currentPrizeIndex]?.remaining > 0) return;
+    const nextIndex = prizes.findIndex(prize => prize.remaining > 0);
+    if (nextIndex >= 0) setCurrentPrizeIndex(nextIndex);
+  }, [prizes, currentPrizeIndex, isSpinning]);
+
   const currentPrize = prizes[currentPrizeIndex] || null;
-  const canSpin = sourceReady && !isImporting && !isSpinning && drawItems.length > 0 && currentPrize && currentPrize.remaining > 0;
-  const canStart = sourceReady && !isImporting && !isSpinning && currentPrizeIndex >= 0 && drawItems.length > 0 && currentPrize && currentPrize.remaining > 0;
+  const canSpin = !!drawGenerationRef.current && sourceReady && !isImporting && !isSpinning && drawItems.length > 0 && currentPrize && currentPrize.remaining > 0;
+  const canStart = !!drawGenerationRef.current && sourceReady && !isImporting && !isSpinning && currentPrizeIndex >= 0 && drawItems.length > 0 && currentPrize && currentPrize.remaining > 0;
 
   // Helper: get the correct track ref based on viewport
   const getTrackRef = useCallback(() => {
@@ -1294,52 +1265,11 @@ export default function LuckyDrawPage() {
 
         // Play the winner celebration sound right as the popup appears.
         playWinnerSound();
-
-        if (drawMode === 'customer') {
-          setWonCustomerIds(prev => new Set([...prev, winner.id]));
-        } else {
-          const advisorCustomerIds = allCustomers
-            .filter(c => c.advisor === winner.id)
-            .map(c => c.id);
-          setWonCustomerIds(prev => new Set([...prev, ...advisorCustomerIds]));
-        }
-
-        setLocalPrizeOverrides(prev => {
-          const base = prev ?? (Array.isArray(store.drawPrizes) ? store.drawPrizes.map((dp) => ({
-            id: dp.id,
-            name: dp.name,
-            quantity: dp.quantity,
-            remaining: dp.quantity,
-            gift: dp.gift || '',
-          })) : []);
-          const updated = base.map((p, i) =>
-            i === prizeIdx ? { ...p, remaining: p.remaining - 1 } : p
-          );
-
-          // Advance to the next available prize RIGHT HERE, synchronously with
-          // the remaining-count update, instead of waiting for a separate
-          // effect to notice on the next render. The old deferred-effect
-          // approach left a window where `canStart`/`startSpin` still pointed
-          // at the just-exhausted prize, making "spin again" silently do
-          // nothing until the effect caught up (or never, if it raced with a
-          // remote REFRESH_DATA re-render).
-          const stillCurrentValid = updated[prizeIdx] && updated[prizeIdx].remaining > 0;
-          if (!stillCurrentValid) {
-            const nextIdx = updated.findIndex(p => p.remaining > 0);
-            if (nextIdx !== -1) {
-              setCurrentPrizeIndex(nextIdx);
-              currentPrizeIndexRef.current = nextIdx;
-            }
-          }
-
-          return updated;
-        });
-
       } catch (err) {
         console.error('Error finishing spin round:', err);
       }
     };
-  }, [isSpinning, isStopping, drawItems, allCustomers, drawMode, prizes, store.drawPrizes, playWinnerSound]);
+  }, [drawItems, allCustomers, drawMode, prizes, playWinnerSound]);
 
   // Handle stop button click
   const handleStopClick = useCallback(() => {
@@ -1402,7 +1332,6 @@ export default function LuckyDrawPage() {
 
   const handleSaveSettings = () => {
     store.saveDrawPrizes(editPrizes.map(p => ({ name: p.name, quantity: p.quantity, gift: p.gift })));
-    setLocalPrizeOverrides(editPrizes.map(p => ({ ...p })));
     // Save lucky draw event info
     store.saveLuckyDrawEvent(luckyDrawEventForm);
     setSettingsOpen(false);
@@ -1425,14 +1354,12 @@ export default function LuckyDrawPage() {
     setIsSpinning(false); setIsStopping(false);
     setCurrentWinner(null); setShowResult(false);
     setCurrentPrizeIndex(0); currentPrizeIndexRef.current = 0;
-    setWonCustomerIds(new Set());
     setWinners([]);
     try {
       window.localStorage.removeItem(LUCKY_DRAW_WINNERS_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
-    setLocalPrizeOverrides(null);
   };
 
   clearDrawRef.current = clearDraw;
