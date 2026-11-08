@@ -197,9 +197,13 @@ export function buildFullCustomerExportWorkbook(
     rows.push(['—', 'Chưa có khách hàng', '', 0, '', 0, '']);
   } else {
     customers.forEach((customer, index) => {
+      const noteName = (customer.note ?? '').trim().split(/\s+/)
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
+
       rows.push([
         index + 1,
-        customer.name,
+        noteName ? `${customer.name}/${noteName}` : customer.name,
         customer.advisor || '—',
         customer.investmentFee * 1e6,
         customer.giftName || '—',
