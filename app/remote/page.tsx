@@ -304,6 +304,15 @@ export default function RemotePage() {
       notify(clear ? 'Đã xóa bộ lọc màn hình chiếu' : 'Đã áp dụng bộ lọc màn hình chiếu');
     } else notify('Chưa gửi đủ bộ lọc. Vui lòng thử lại.', 'error');
   };
+
+  const updateDisplayFilter = async (kind: 'search' | 'status' | 'gift', value: string) => {
+    if (kind === 'search') setDisplaySearch(value);
+    if (kind === 'status') setDisplayStatus(value);
+    if (kind === 'gift') setDisplayGift(value);
+    const command = kind === 'search' ? 'SET_SEARCH' : kind === 'status' ? 'SET_STATUS_FILTER' : 'SET_GIFT_FILTER';
+    const payload = kind === 'search' ? { keyword: value } : kind === 'status' ? { status: value } : { giftName: value };
+    if (!await sendCommand(command, payload, { quiet: true })) notify('Chưa đồng bộ được bộ lọc lên màn hình.', 'error');
+  };
   const checkConnection = async () => {
     if (utilityBusy) return;
     setUtilityBusy(true);
@@ -590,8 +599,8 @@ export default function RemotePage() {
             <section className="rs-section"><h2><Diamond />Quay số</h2><div className="rs-spin-row"><button className="rs-spin rs-spin-start" onClick={() => void sendCommand('START_SPIN')}><Play />QUAY</button><button className="rs-spin rs-spin-stop" onClick={() => void sendCommand('STOP_SPIN')}><Pause />DỪNG</button><button className="rs-icon" title="Đặt lại kết quả quay số" aria-label="Đặt lại kết quả quay số" onClick={() => void confirmedCommand('RESET_WINNERS', 'Đặt lại danh sách trúng giải hiện tại?')}><RotateCcw /></button></div></section>
             <div className="rs-utilities" aria-label="Tiện ích điều khiển">
               <button className="rs-icon" title="Đồng bộ dữ liệu Remote" aria-label="Đồng bộ dữ liệu Remote" onClick={() => void loadAll()}><RefreshCw /><small>Đồng bộ</small></button>
-              <button className="rs-icon" title="Đồng bộ màn hình chiếu" aria-label="Đồng bộ màn hình chiếu" onClick={() => void sendCommand('REFRESH_DATA')}><MonitorUp /><small>Màn hình</small></button>
-              <button className="rs-icon" title="Kiểm tra kết nối" aria-label="Kiểm tra kết nối" disabled={utilityBusy} onClick={() => void checkConnection()}><MonitorCheck /><small>Kết nối</small></button>
+              <button className="rs-icon" title="Cập nhật dữ liệu trên màn hình chiếu" aria-label="Cập nhật dữ liệu trên màn hình chiếu" onClick={() => void sendCommand('REFRESH_DATA')}><MonitorUp /><small>Cập nhật màn hình</small></button>
+              <button className="rs-icon" title="Kiểm tra máy chủ và màn hình chiếu" aria-label="Kiểm tra máy chủ và màn hình chiếu" disabled={utilityBusy} onClick={() => void checkConnection()}><MonitorCheck /><small>Kiểm tra kết nối</small></button>
               <button className="rs-icon" title="Bật/tắt ảnh 1" aria-label="Bật hoặc tắt ảnh 1" onClick={() => void sendCommand('TOGGLE_IMAGE_1')}><ImageIcon /><small>Ảnh 1</small></button>
               <button className="rs-icon" title="Bật/tắt ảnh 2" aria-label="Bật hoặc tắt ảnh 2" onClick={() => void sendCommand('TOGGLE_IMAGE_2')}><ImageIcon /><small>Ảnh 2</small></button>
               <button className="rs-icon" title="Hoàn tác" aria-label="Hoàn tác thao tác gần nhất" disabled={utilityBusy} onClick={() => void undoLastAction()}><RotateCcw /><small>Hoàn tác</small></button>
@@ -599,7 +608,7 @@ export default function RemotePage() {
             </div>
             {checkResult && <p className="rs-check-result" role="status">{checkResult}</p>}
             <section className="rs-section"><h2><Users />Trang danh sách</h2><button className="rs-wide" onClick={() => void sendCommand('TOGGLE_AUTO_SCROLL')}><Play />Bật / tắt cuộn danh sách</button>
-              <h3>Bộ lọc màn hình chiếu</h3><div className="rs-filter-row rs-display-filters"><select aria-label="Quà trên màn hình chiếu" disabled={isRecruitment} value={displayGift} onChange={e => setDisplayGift(e.target.value)}><option value="">Tất cả quà</option>{giftTiers.map(t => <option key={t.id} value={t.giftName}>{t.giftName}</option>)}</select><input aria-label="Tìm tên trên màn hình chiếu" placeholder="Tên, TVV…" value={displaySearch} onChange={e => setDisplaySearch(e.target.value)} /><select aria-label="Trạng thái trên màn hình chiếu" value={displayStatus} onChange={e => setDisplayStatus(e.target.value)}><option value="">Trạng thái</option>{statusOptions.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
+              <h3>Bộ lọc màn hình chiếu</h3><div className="rs-filter-row rs-display-filters"><select aria-label="Quà trên màn hình chiếu" disabled={isRecruitment} value={displayGift} onChange={e => void updateDisplayFilter('gift', e.target.value)}><option value="">Tất cả quà</option>{giftTiers.map(t => <option key={t.id} value={t.giftName}>{t.giftName}</option>)}</select><input aria-label="Tìm tên trên màn hình chiếu" placeholder="Tên, TVV…" value={displaySearch} onChange={e => void updateDisplayFilter('search', e.target.value)} /><select aria-label="Trạng thái trên màn hình chiếu" value={displayStatus} onChange={e => void updateDisplayFilter('status', e.target.value)}><option value="">Trạng thái</option>{statusOptions.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
               <div className="rs-display-actions"><button className="rs-sort" disabled={sortSaving} onClick={() => void changeDisplaySort()}><ArrowUpDown />{displaySort === 'desc' ? 'Phí cao → thấp' : 'Phí thấp → cao'}</button><button className="rs-icon" onClick={() => void applyDisplayFilters()} title="Áp dụng bộ lọc màn hình chiếu" aria-label="Áp dụng bộ lọc màn hình chiếu"><Check /></button><button className="rs-icon" onClick={() => void applyDisplayFilters(true)} title="Xóa bộ lọc màn hình chiếu" aria-label="Xóa bộ lọc màn hình chiếu"><X /></button></div>
             </section>
 

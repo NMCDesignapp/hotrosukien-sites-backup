@@ -396,7 +396,19 @@ export default function LuckyDrawPage() {
     syncWinnersRef.current = sync;
     const poll = async () => { await sync(); if (!cancelled) timer = setTimeout(poll, 1500); };
     void poll();
-    return () => { cancelled = true; clearTimeout(timer); };
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible' && spinPhaseRef.current === 'idle') void sync();
+    };
+    window.addEventListener('focus', refreshWhenActive);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('pageshow', refreshWhenActive);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('focus', refreshWhenActive);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('pageshow', refreshWhenActive);
+    };
   }, []);
 
   // BUG 3 FIX: Ref for currentPrizeIndex to avoid stale closure
@@ -1259,7 +1271,9 @@ export default function LuckyDrawPage() {
       if (!saved.value) { setWinnerSyncError(saved.error); return; }
       setWinnerSyncError('');
       try {
-        setCurrentWinner(winner);
+        // Always display the canonical server response. This keeps the popup,
+        // winner list and database record identical after a delayed stop.
+        setCurrentWinner(saved.value);
         setShowResult(true);
         setWinners(prev => prev.some(item => item.id === winner.id) ? prev : [...prev, saved.value!]);
 
