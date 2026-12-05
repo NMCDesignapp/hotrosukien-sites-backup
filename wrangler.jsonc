@@ -1,0 +1,19 @@
+{
+  "name": "nmc-hotrosukien-sites",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist/client"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nmc-hotrosukien-sites-db",
+      "database_id": "3d264f2d-94f9-457d-8243-aa78d0a48e56"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
