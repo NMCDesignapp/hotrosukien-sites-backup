@@ -13,8 +13,8 @@ export async function archiveEvent(name: string | undefined, clear: boolean) {
       COALESCE((SELECT location FROM "EventInfo" WHERE id='default'),''),
       COUNT(*),COALESCE(SUM(investmentFee),0),COALESCE(SUM(giftValue),0) FROM "Customer"
       HAVING ?=1 OR (SELECT lifecycle FROM event_ops_runtime WHERE id='default')='LIVE'`,[id,name||'',suffix,clear?1:0]),
-    statement(`INSERT INTO "EventSnapshotCustomer" (id,snapshotId,name,advisor,investmentFee,gift,giftValue,status,note)
-      SELECT ? || '-' || id,?,name,advisor,investmentFee,gift,giftValue,status,note FROM "Customer"
+    statement(`INSERT INTO "EventSnapshotCustomer" (id,snapshotId,name,advisor,investmentFee,gift,gift2,giftValue,status,note)
+      SELECT ? || '-' || id,?,name,advisor,investmentFee,gift,gift2,giftValue,status,note FROM "Customer"
       WHERE EXISTS(SELECT 1 FROM "EventSnapshot" WHERE id=?)`,[id,id,id]),
     statement(`INSERT INTO event_snapshot_winner (snapshot_id,winner_id,customer_name,advisor,prize_name,gift,draw_mode,created_at)
       SELECT ?,id,customer_name,advisor,prize_name,gift,draw_mode,created_at FROM lucky_draw_winner

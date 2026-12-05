@@ -72,7 +72,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json<any>();
-    const { id, name, advisor, investmentFee, gift, giftValue, status, note, mcRead } = body;
+    const { id, name, advisor, investmentFee, gift, gift2, giftValue, status, note, mcRead } = body;
 
     if (!name || String(name).trim() === '') {
       return NextResponse.json({ success: false, error: 'Tên khách hàng là bắt buộc' }, { status: 400 });
@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
         advisor?: string;
         investmentFee?: number;
         gift?: string;
+        gift2?: string;
         giftValue?: number;
         status?: string;
         note?: string;
@@ -100,6 +101,7 @@ export async function POST(request: NextRequest) {
       if (advisor !== undefined) data.advisor = String(advisor).trim();
       if (investmentFee !== undefined) data.investmentFee = parseFloat(String(investmentFee)) || 0;
       if (gift !== undefined) data.gift = String(gift || '');
+      if (gift2 !== undefined) data.gift2 = String(gift2 || '');
       if (giftValue !== undefined) data.giftValue = parseFloat(String(giftValue)) || 0;
       if (status !== undefined) data.status = String(status);
       if (note !== undefined) data.note = String(note || '');
@@ -113,6 +115,7 @@ export async function POST(request: NextRequest) {
           advisor: String(advisor || '').trim(),
           investmentFee: parseFloat(String(investmentFee)) || 0,
           gift: String(gift || ''),
+          gift2: String(gift2 || ''),
           giftValue: parseFloat(String(giftValue)) || 0,
           status: status ? String(status) : 'Chưa nhận quà',
           note: String(note || ''),

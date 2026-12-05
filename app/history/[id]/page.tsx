@@ -13,7 +13,7 @@ import * as XLSX from 'xlsx';
 
 interface SnapCustomer {
   id: string; name: string; advisor: string;
-  investmentFee: number; gift: string; giftValue: number;
+  investmentFee: number; gift: string; gift2?: string; giftValue: number;
   status: string; note: string; createdAt: string;
 }
 
@@ -92,7 +92,7 @@ export default function SnapshotDetailPage() {
     if (!snapshot) return;
     const rows = snapshot.customers.map(c => ({
       name: titleCase(c.name), advisor: titleCase(c.advisor),
-      investmentFee: c.investmentFee, giftName: c.gift, giftValue: c.giftValue,
+      investmentFee: c.investmentFee, giftName: c.gift, giftName2: c.gift2 || '', giftValue: c.giftValue,
       status: c.status, note: c.note,
     }));
     const winnerRows = (snapshot.winners || []).map(w => ({

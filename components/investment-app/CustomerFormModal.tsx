@@ -10,6 +10,7 @@ const EMPTY_FORM = {
   advisor: '',
   investmentFee: '',
   gift: '',
+  gift2: '',
   giftValue: '',
   status: 'Chưa nhận quà' as string,
   note: '',
@@ -45,6 +46,7 @@ export function CustomerFormModal() {
           advisor: editingCustomer.advisor,
           investmentFee: String(editingCustomer.investmentFee),
           gift: editingCustomer.gift,
+          gift2: editingCustomer.gift2 || '',
           giftValue: String(editingCustomer.giftValue),
           status: editingCustomer.status,
           note: editingCustomer.note,
@@ -67,6 +69,7 @@ export function CustomerFormModal() {
       ...prev,
       investmentFee: fee,
       gift: giftInfo.name,
+      gift2: giftInfo.name2 || '',
       giftValue: giftInfo.name ? String(giftInfo.value) : '',
     }));
   }, [store]);
@@ -89,6 +92,7 @@ export function CustomerFormModal() {
         advisor: form.advisor.trim(),
         investmentFee: parseFloat(form.investmentFee) || 0,
         gift: form.gift,
+        gift2: form.gift2,
         giftValue: parseFloat(form.giftValue) || 0,
         status: form.status,
         note: form.note,
@@ -276,6 +280,16 @@ export function CustomerFormModal() {
                     <label className="text-sm font-bold mb-1 block" style={{ color: '#d4a843' }}>Quà tặng</label>
                     <input
                       value={form.gift}
+                      readOnly
+                      placeholder="Tự động theo mức phí"
+                      className="w-full p-2.5 rounded-lg"
+                      style={{ ...inputStyle, opacity: 0.7 }}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold mb-1 block" style={{ color: '#d4a843' }}>Quà 2</label>
+                    <input
+                      value={form.gift2}
                       readOnly
                       placeholder="Tự động theo mức phí"
                       className="w-full p-2.5 rounded-lg"

@@ -18,6 +18,7 @@ export const Customer = sqliteTable('Customer', {
   status: text('status').notNull().default("Chưa nhận quà"),
   note: text('note').notNull().default(""),
   mcRead: integer('mcRead').notNull().default(0),
+  gift2: text('gift2').notNull().default(""),
   createdAt: text('createdAt').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
   updatedAt: text('updatedAt').notNull()
 }, t => [index('customer_createdAt_idx').on(t.createdAt)]);
@@ -26,6 +27,7 @@ export const GiftTier = sqliteTable('GiftTier', {
   minFee: real('minFee').notNull().default(0),
   maxFee: real('maxFee').notNull().default(10),
   giftName: text('giftName').notNull().default("Quà mới"),
+  giftName2: text('giftName2').notNull().default(""),
   giftValue: real('giftValue').notNull().default(500000),
   order: integer('order').notNull().default(0)
 });
@@ -72,6 +74,7 @@ export const EventSnapshotCustomer = sqliteTable('EventSnapshotCustomer', {
   investmentFee: real('investmentFee').notNull().default(0),
   gift: text('gift').notNull().default(""),
   giftValue: real('giftValue').notNull().default(0),
+  gift2: text('gift2').notNull().default(""),
   status: text('status').notNull().default("Chưa nhận quà"),
   note: text('note').notNull().default(""),
   createdAt: text('createdAt').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)

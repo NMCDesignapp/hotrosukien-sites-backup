@@ -787,6 +787,7 @@ export default function InvestmentApp() {
                   {(autoScroll ? [desktopCustomers, desktopCustomers] : [desktopCustomers]).flat().map((c, idx) => {
                     const realIdx = idx % desktopCustomers.length;
                     const realC = desktopCustomers[realIdx];
+                    const realGift = store.getGiftByFee(realC.investmentFee);
                     const copyIndex = autoScroll && idx >= desktopCustomers.length ? 1 : 0;
                     const isNew = copyIndex === 0 && newlyAddedIds.has(realC.id);
                     const mcHighlight = customerHighlight(realC.mcHighlight);
@@ -828,11 +829,11 @@ export default function InvestmentApp() {
                         <td className="py-3 px-[clamp(0.25rem,0.7vw,0.75rem)] text-left font-semibold" style={{ color: '#34ff8a', borderRight: '1px solid rgba(255,224,138,0.25)', borderBottom: '1px solid rgba(255,224,138,0.22)', fontSize: 'clamp(0.78rem, 1.18vw, 1.18rem)', textShadow: '0 0 10px rgba(52,255,138,0.5), 0 1px 4px rgba(0,0,0,0.6)', verticalAlign: 'middle', wordBreak: 'break-word' }}>
                           <span className="inline-flex items-start gap-[clamp(0.25rem,0.6vw,0.5rem)]">
                             <Gift className="w-4 h-4 lg:w-5 lg:h-5 flex-shrink-0 mt-0.5" style={{ color: '#ff4d7a', filter: 'drop-shadow(0 0 4px rgba(255,77,122,0.6))' }} />
-                            <span style={{ lineHeight: '1.3' }}>{store.getGiftByFee(realC.investmentFee).name || '—'}</span>
+                            <span style={{ lineHeight: '1.3' }}><span style={{ display: 'block' }}>{realGift.name || '—'}</span>{realGift.name2 ? <span style={{ display: 'block' }}>{realGift.name2}</span> : null}</span>
                           </span>
                         </td>
                         <td className="py-3 px-[clamp(0.2rem,0.55vw,0.65rem)] text-center font-bold whitespace-nowrap" style={{ color: '#34ff8a', borderRight: '1px solid rgba(255,224,138,0.25)', borderBottom: '1px solid rgba(255,224,138,0.22)', fontSize: 'clamp(0.74rem, 1.16vw, 1.18rem)', textShadow: '0 0 10px rgba(52,255,138,0.5), 0 1px 4px rgba(0,0,0,0.6)', verticalAlign: 'middle' }}>
-                          {formatVND(store.getGiftByFee(realC.investmentFee).value)}
+                          {formatVND(realGift.value)}
                         </td>
                         <td className="py-1 px-2" style={{ borderBottom: '1px solid rgba(255,224,138,0.22)' }}>
                           <div className="flex flex-col items-center gap-0.5">
@@ -971,6 +972,10 @@ export default function InvestmentApp() {
                           <span style={{ color: 'rgba(255,224,138,0.6)' }}>Quà</span>
                           <span className="font-semibold" style={{ color: '#e8b84a' }}>{store.getGiftByFee(c.investmentFee).name || '—'}</span>
                         </div>
+                        {store.getGiftByFee(c.investmentFee).name2 ? <div className="flex justify-between">
+                          <span style={{ color: 'rgba(255,224,138,0.6)' }}>Quà 2</span>
+                          <span className="font-semibold" style={{ color: '#e8b84a' }}>{store.getGiftByFee(c.investmentFee).name2}</span>
+                        </div> : null}
                         <div className="flex justify-between">
                           <span style={{ color: 'rgba(255,224,138,0.6)' }}>Giá trị</span>
                           <span className="font-mono font-bold" style={{ color: '#e8b84a' }}>{formatVND(store.getGiftByFee(c.investmentFee).value)}</span>

@@ -24,10 +24,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid tiers data' }, { status: 400 });
     }
 
-    if (tiers.length > 100 || tiers.some(t => typeof t.giftName !== 'string' || !t.giftName.trim() || !Number.isFinite(t.minFee) || !Number.isFinite(t.maxFee) || !Number.isFinite(t.giftValue) || t.minFee < 0 || t.maxFee < t.minFee || t.giftValue < 0)) {
+    if (tiers.length > 100 || tiers.some(t => typeof t.giftName !== 'string' || !t.giftName.trim() || (t.giftName2 !== undefined && typeof t.giftName2 !== 'string') || !Number.isFinite(t.minFee) || !Number.isFinite(t.maxFee) || !Number.isFinite(t.giftValue) || t.minFee < 0 || t.maxFee < t.minFee || t.giftValue < 0)) {
       return NextResponse.json({ success: false, error: 'Thông tin quà không hợp lệ' }, { status: 400 });
     }
-    await batch([statement('DELETE FROM "GiftTier"'), ...tiers.map((tier,order)=>db.giftTier.insertStatement({minFee:tier.minFee,maxFee:tier.maxFee,giftName:tier.giftName.trim(),giftValue:tier.giftValue,order}))]);
+    await batch([statement('DELETE FROM "GiftTier"'), ...tiers.map((tier,order)=>db.giftTier.insertStatement({minFee:tier.minFee,maxFee:tier.maxFee,giftName:tier.giftName.trim(),giftName2:typeof tier.giftName2==='string'?tier.giftName2.trim():'',giftValue:tier.giftValue,order}))]);
     const updated=await db.giftTier.findMany({orderBy:{order:'asc'}});
 
     return NextResponse.json({ success: true, tiers: updated });

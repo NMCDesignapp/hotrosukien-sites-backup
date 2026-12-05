@@ -12,6 +12,7 @@ export type Customer = {
   advisor: string;
   investmentFee: number;
   gift: string;
+  gift2: string;
   giftValue: number;
   status: string;
   note: string;
@@ -24,6 +25,7 @@ export type GiftTier = {
   minFee: number;
   maxFee: number;
   giftName: string;
+  giftName2: string;
   giftValue: number;
   order: number;
 };
@@ -71,6 +73,7 @@ export type EventSnapshotCustomer = {
   investmentFee: number;
   gift: string;
   giftValue: number;
+  gift2: string;
   status: string;
   note: string;
   createdAt: Date;
@@ -99,6 +102,7 @@ export const modelMetadata = {
       "investmentFee",
       "gift",
       "giftValue",
+      "gift2",
       "status",
       "note",
       "mcRead",
@@ -120,6 +124,7 @@ export const modelMetadata = {
       "minFee",
       "maxFee",
       "giftName",
+      "giftName2",
       "giftValue",
       "order"
     ],
@@ -202,6 +207,7 @@ export const modelMetadata = {
       "investmentFee",
       "gift",
       "giftValue",
+      "gift2",
       "status",
       "note",
       "createdAt"

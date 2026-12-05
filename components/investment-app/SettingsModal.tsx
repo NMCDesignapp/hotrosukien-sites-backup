@@ -44,6 +44,7 @@ interface TierFormData {
   minFee: string;
   maxFee: string;
   giftName: string;
+  giftName2: string;
   giftValue: string;
 }
 
@@ -105,6 +106,7 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
       minFee: String(t.minFee),
       maxFee: String(t.maxFee),
       giftName: t.giftName,
+      giftName2: t.giftName2 || '',
       giftValue: String(t.giftValue),
     }));
     const nextDrawPrizes = store.drawPrizes.map(p => ({
@@ -134,7 +136,7 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
   const hasUnsavedChanges = isOpen && settingsSnapshotRef.current !== currentSettingsSnapshot;
 
   const addTier = () => {
-    setTiers([...tiers, { minFee: '0', maxFee: '10', giftName: 'Quà mới', giftValue: '500000' }]);
+    setTiers([...tiers, { minFee: '0', maxFee: '10', giftName: 'Quà mới', giftName2: '', giftValue: '500000' }]);
   };
 
   const addDrawPrize = () => {
@@ -185,7 +187,7 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
         original.luckyForm = luckyForm;
       }
       if (JSON.stringify(original.tiers) !== JSON.stringify(tiers)) {
-        const values = tiers.map(t => ({ minFee: Number(t.minFee), maxFee: Number(t.maxFee), giftName: t.giftName.trim(), giftValue: Number(t.giftValue) }));
+        const values = tiers.map(t => ({ minFee: Number(t.minFee), maxFee: Number(t.maxFee), giftName: t.giftName.trim(), giftName2: (t.giftName2 || '').trim(), giftValue: Number(t.giftValue) }));
         if (values.some(t => !t.giftName || !Number.isFinite(t.minFee) || !Number.isFinite(t.maxFee) || !Number.isFinite(t.giftValue) || t.minFee < 0 || t.maxFee < t.minFee || t.giftValue < 0)) throw new Error('Kiểm tra tên quà, khoảng phí và giá trị quà.');
         await save('/api/gift-tiers', { tiers: values });
         original.tiers = tiers;
@@ -504,8 +506,8 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
                             style={inputStyle}
                           />
                           <input
-                            aria-label="Tên quà"
-                            placeholder="Tên quà"
+                            aria-label="Quà 1"
+                            placeholder="Quà 1"
                             value={tier.giftName}
                             onChange={(e) => updateTier(idx, 'giftName', e.target.value)}
                             className="flex-1 min-w-0 p-2 rounded-lg outline-none transition-all text-sm"
@@ -514,11 +516,19 @@ export function SettingsModal({ remote = false, onSaved }: { remote?: boolean; o
                         </div>
                         <div className="flex gap-2">
                           <input
+                            aria-label="Quà 2"
+                            placeholder="Quà 2 (không bắt buộc)"
+                            value={tier.giftName2}
+                            onChange={(e) => updateTier(idx, 'giftName2', e.target.value)}
+                            className="flex-1 min-w-0 p-2 rounded-lg outline-none transition-all text-sm"
+                            style={inputStyle}
+                          />
+                          <input
                             type="number"
                             placeholder="Giá trị VND"
                             value={tier.giftValue}
                             onChange={(e) => updateTier(idx, 'giftValue', e.target.value)}
-                            className="flex-1 p-2 rounded-lg outline-none transition-all text-sm"
+                            className="flex-1 min-w-0 p-2 rounded-lg outline-none transition-all text-sm"
                             style={inputStyle}
                           />
                           <motion.button

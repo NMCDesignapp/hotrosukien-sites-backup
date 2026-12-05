@@ -82,7 +82,7 @@ export function GoldCustomerDisplay({ customers, newlyAdded, autoScroll, setAuto
             <td><div className={`${styles.cell} ${styles.name}`} title={names(customer.name)}><span className={styles.desktopCustomerName}>{names(customer.name)}</span><span className={styles.mobileIdentity} style={{ '--mobile-name-width': Math.max(1, names(customer.name).length * .64 + names(customer.advisor || '—').length * .44 + 2) } as CSSProperties}><strong>{names(customer.name)}</strong><small> – {names(customer.advisor) || '—'}</small></span></div></td>
             <td><div className={styles.cell} title={names(customer.advisor)}>{names(customer.advisor) || '—'}</div></td>
             <td><div className={`${styles.cell} ${styles.numeric}`}>{money(customer.investmentFee * 1e6)}</div></td>
-            <td><div className={`${styles.cell} ${styles.gift}`}>{gift.name || '—'}</div></td>
+            <td><div className={`${styles.cell} ${styles.gift}`} title={[gift.name, gift.name2].filter(Boolean).join(' + ') || '—'}>{gift.name2 ? <><span className={styles.giftLine}>{gift.name || '—'}</span><span className={styles.giftLine}>{gift.name2}</span></> : (gift.name || '—')}</div></td>
             <td><div className={`${styles.cell} ${styles.numeric}`}>{money(gift.value)}</div></td>
             <td>
               <div className={`${styles.cell} ${styles.statusCell}`}>

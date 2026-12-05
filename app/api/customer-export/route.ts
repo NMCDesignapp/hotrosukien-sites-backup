@@ -18,13 +18,13 @@ export async function GET() {
   try {
     const [customerData, tierData, eventData, winnerData] = await batch([
       statement('SELECT name, advisor, investmentFee, status, note FROM "Customer" ORDER BY investmentFee DESC'),
-      statement('SELECT minFee, maxFee, giftName, giftValue FROM "GiftTier" ORDER BY "order" ASC'),
+      statement('SELECT minFee, maxFee, giftName, giftName2, giftValue FROM "GiftTier" ORDER BY "order" ASC'),
       statement('SELECT name, date, location FROM "EventInfo" WHERE id = ?', ['default']),
       statement(`SELECT customer_name AS customerName, advisor, prize_name AS prizeName, gift
         FROM lucky_draw_winner ORDER BY created_at ASC`),
     ]);
     const customers = customerData.results as Pick<Customer, 'name' | 'advisor' | 'investmentFee' | 'status' | 'note'>[];
-    const tiers = tierData.results as Pick<GiftTier, 'minFee' | 'maxFee' | 'giftName' | 'giftValue'>[];
+    const tiers = tierData.results as Pick<GiftTier, 'minFee' | 'maxFee' | 'giftName' | 'giftName2' | 'giftValue'>[];
     const eventInfo = (eventData.results[0] as ExportEventInfo | undefined) ?? { name: 'HỘI NGHỊ KHÁCH HÀNG' };
     const winners = winnerData.results as unknown as ExportWinnerRow[];
     const workbook = buildFullCustomerExportWorkbook(
@@ -35,6 +35,7 @@ export async function GET() {
           name: titleCase(customer.name),
           advisor: titleCase(customer.advisor),
           giftName: tier?.giftName ?? '',
+          giftName2: tier?.giftName2 ?? '',
           giftValue: tier?.giftValue ?? 0,
         };
       }),

@@ -106,6 +106,7 @@ export interface ExportCustomerRow {
   advisor: string;
   investmentFee: number;
   giftName: string;
+  giftName2?: string;
   giftValue: number;
   status: string;
   note: string;
@@ -206,7 +207,7 @@ export function buildFullCustomerExportWorkbook(
         noteName ? `${customer.name}/${noteName}` : customer.name,
         customer.advisor || '—',
         customer.investmentFee * 1e6,
-        customer.giftName || '—',
+        customer.giftName2 ? `${customer.giftName || '—'}\n${customer.giftName2}` : (customer.giftName || '—'),
         customer.giftValue,
         customer.status,
       ]);

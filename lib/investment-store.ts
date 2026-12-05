@@ -7,6 +7,7 @@ export interface Customer {
   advisor: string;
   investmentFee: number;
   gift: string;
+  gift2: string;
   giftValue: number;
   status: string;
   note: string;
@@ -21,6 +22,7 @@ export interface GiftTier {
   minFee: number;
   maxFee: number;
   giftName: string;
+  giftName2: string;
   giftValue: number;
   order: number;
 }
@@ -81,7 +83,7 @@ interface InvestmentStore {
   // Computed
   getFilteredCustomers: () => Customer[];
   getStats: () => { totalCustomers: number; totalFee: number; totalGiftValue: number };
-  getGiftByFee: (fee: number) => { name: string; value: number };
+  getGiftByFee: (fee: number) => { name: string; name2: string; value: number };
 }
 
 function mergeCustomers(current: Customer[], incoming: Customer[]) {
@@ -231,7 +233,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
       set({
         customers: get().customers.map(c =>
           c.id === customer.id
-            ? { ...c, ...customer, gift: gift.name || c.gift, giftValue: gift.value || c.giftValue, updatedAt: new Date().toISOString() }
+            ? { ...c, ...customer, gift: gift.name || c.gift, gift2: gift.name2 || c.gift2, giftValue: gift.value || c.giftValue, updatedAt: new Date().toISOString() }
             : c
         ),
       });
@@ -405,6 +407,6 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
   getGiftByFee: (fee) => {
     const { giftTiers } = get();
     const tier = giftTiers.find(t => fee >= t.minFee && fee <= t.maxFee);
-    return tier ? { name: tier.giftName, value: tier.giftValue } : { name: '', value: 0 };
+    return tier ? { name: tier.giftName, name2: tier.giftName2 || '', value: tier.giftValue } : { name: '', name2: '', value: 0 };
   },
 }));
