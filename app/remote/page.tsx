@@ -476,10 +476,10 @@ export default function RemotePage() {
     }
   }, [customers, notify, sendCommand]);
 
-  // Get gift name by fee
-  const getGiftByFee = (fee: number) => {
+  // Get gift name by fee (fallback to the customer's stored gift when fee is outside every tier)
+  const getGiftByFee = (fee: number, fallbackGift?: string) => {
     const tier = giftTiers.find(t => fee >= t.minFee && fee <= t.maxFee);
-    return tier ? tier.giftName : '';
+    return (tier ? tier.giftName : '') || fallbackGift || '';
   };
 
   // Filter customers
@@ -506,11 +506,11 @@ export default function RemotePage() {
 
   // Stats
   const totalFee = customers.reduce((s, c) => s + c.investmentFee, 0);
-  const getGiftValue = (fee: number) => {
+  const getGiftValue = (fee: number, fallbackValue?: number) => {
     const tier = giftTiers.find(t => fee >= t.minFee && fee <= t.maxFee);
-    return tier ? tier.giftValue : 0;
+    return (tier ? tier.giftValue : 0) || fallbackValue || 0;
   };
-  const totalGiftValue = customers.reduce((s, c) => s + getGiftValue(c.investmentFee), 0);
+  const totalGiftValue = customers.reduce((s, c) => s + getGiftValue(c.investmentFee, c.giftValue), 0);
 
   const countChuaNhan = customers.filter(c => c.status === 'Chưa nhận quà').length;
   const countKhongNhan = customers.filter(c => c.status === 'Không nhận quà').length;
@@ -584,7 +584,7 @@ export default function RemotePage() {
               {sortedCustomers.length === 0 ? <p className="rs-empty">{customers.length ? 'Không có kết quả phù hợp bộ lọc.' : isRecruitment ? 'Chưa có ứng viên.' : 'Chưa có khách hàng.'}</p> : sortedCustomers.map(c => (
                 <article key={c.id} className="rs-customer" data-status={c.status} data-customer-id={c.id} aria-busy={pendingCustomers.has(c.id)}>
                   <div className="rs-customer-top"><div className="rs-identity"><strong>{titleCase(c.name)}</strong><span>{isRecruitment ? 'CQL' : 'TVV'}: {titleCase(c.advisor) || '—'}</span></div><div className="rs-row-actions"><button className="rs-icon" type="button" onClick={() => startEdit(c)} aria-label={`Sửa ${c.name}`}><Edit3 /></button><button className="rs-icon rs-danger-icon" type="button" onClick={() => { if (confirm(`Xóa ${c.name}?`)) void deleteCustomer(c.id); }} aria-label={`Xóa ${c.name}`}><Trash2 /></button></div></div>
-                  {!isRecruitment && <div className="rs-customer-details"><b>{c.investmentFee} <i>Trđ</i></b><span><Gift />{getGiftByFee(c.investmentFee) || 'Chưa có quà phù hợp'}</span></div>}
+                  {!isRecruitment && <div className="rs-customer-details"><b>{c.investmentFee} <i>Trđ</i></b><span><Gift />{getGiftByFee(c.investmentFee, c.gift) || 'Chưa có quà phù hợp'}</span></div>}
                   <span className="rs-status-badge" data-status={c.status}>{c.status === 'Đã nhận quà' ? <Check /> : c.status === 'Không nhận quà' ? <X /> : <History />}{isRecruitment ? (c.status === 'Không nhận quà' ? 'Không tham dự' : recruitmentSettings.attendanceTitle) : c.status}</span>
                   {c.note && <p className="rs-note">{c.note}</p>}
                   {!isRecruitment && <div className="rs-markers" aria-label={`Màu đánh dấu cho ${c.name}`}>{(['green', 'pink', 'yellow'] as const).map(color => <button type="button" key={color} data-marker={color} disabled={pendingCustomers.has(c.id)||!feedOnline} aria-pressed={c.mcHighlight === color} aria-label={`${c.mcHighlight === color ? 'Tắt' : 'Bật'} đánh dấu ${color === 'green' ? 'xanh lá' : color === 'pink' ? 'hồng' : 'vàng'} cho ${c.name}`} onClick={() => void setMcHighlight(c.id, color)}>{c.mcHighlight === color && <Check />}</button>)}</div>}

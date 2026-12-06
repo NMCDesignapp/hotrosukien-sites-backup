@@ -76,7 +76,10 @@ export function GoldCustomerDisplay({ customers, newlyAdded, autoScroll, setAuto
         <thead><tr>{['STT', 'KHÁCH HÀNG', 'TVV', 'PHÍ ĐẦU TƯ', 'QUÀ TẶNG', 'GIÁ TRỊ', 'GHI CHÚ'].map(text => <th key={text}>{text}</th>)}</tr></thead>
         <tbody ref={rowsRef} style={{ willChange: autoScroll ? 'transform' : 'auto' }}>{list.map((customer, index) => {
           const copy = index >= customers.length;
-          const gift = store.getGiftByFee(customer.investmentFee);
+          const tierGift = store.getGiftByFee(customer.investmentFee);
+          const gift = tierGift.name || tierGift.name2
+            ? tierGift
+            : { name: customer.gift || '', name2: customer.gift2 || '', value: customer.giftValue || 0 };
           return <tr key={`${customer.id}-${copy ? 1 : 0}`} data-customer-id={customer.id} data-mc-highlight={customer.mcHighlight || undefined} className={!copy && newlyAdded.has(customer.id) ? styles.arriving : undefined}>
             <td><div className={styles.cell}>{customer.mcRead && <Check size={13} aria-label="MC đã đọc" />}{index % customers.length + 1}</div></td>
             <td><div className={`${styles.cell} ${styles.name}`} title={names(customer.name)}><span className={styles.desktopCustomerName}>{names(customer.name)}</span><span className={styles.mobileIdentity} style={{ '--mobile-name-width': Math.max(1, names(customer.name).length * .64 + names(customer.advisor || '—').length * .44 + 2) } as CSSProperties}><strong>{names(customer.name)}</strong><small> – {names(customer.advisor) || '—'}</small></span></div></td>

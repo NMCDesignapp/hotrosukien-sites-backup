@@ -400,7 +400,10 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => ({
     return {
       totalCustomers: customers.length,
       totalFee: customers.reduce((s, c) => s + (c.investmentFee || 0), 0),
-      totalGiftValue: customers.reduce((s, c) => s + getGift(c.investmentFee || 0).value, 0),
+      totalGiftValue: customers.reduce((s, c) => {
+        const g = getGift(c.investmentFee || 0);
+        return s + ((g.name || g.name2) ? g.value : (c.giftValue || 0));
+      }, 0),
     };
   },
 
