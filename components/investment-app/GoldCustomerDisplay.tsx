@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUp, ArrowDown, ChevronRight, Settings, Dices, Radio, Filter, X, Check, Play, Pause, Image as ImageIcon, FileDown } from 'lucide-react';
+import { ArrowUp, ArrowDown, ChevronRight, Settings, Dices, Radio, Filter, X, Check, Play, Pause, Image as ImageIcon, FileDown, Gift } from 'lucide-react';
 import { useInvestmentStore, type Customer } from '@/lib/investment-store';
 import { SettingsModal } from './SettingsModal';
 import { CustomerFormModal } from './CustomerFormModal';
@@ -85,7 +85,7 @@ export function GoldCustomerDisplay({ customers, newlyAdded, autoScroll, setAuto
             <td><div className={`${styles.cell} ${styles.name}`} title={names(customer.name)}><span className={styles.desktopCustomerName}>{names(customer.name)}</span><span className={styles.mobileIdentity} style={{ '--mobile-name-width': Math.max(1, names(customer.name).length * .64 + names(customer.advisor || '—').length * .44 + 2) } as CSSProperties}><strong>{names(customer.name)}</strong><small> – {names(customer.advisor) || '—'}</small></span></div></td>
             <td><div className={styles.cell} title={names(customer.advisor)}>{names(customer.advisor) || '—'}</div></td>
             <td><div className={`${styles.cell} ${styles.numeric}`}>{money(customer.investmentFee * 1e6)}</div></td>
-            <td><div className={`${styles.cell} ${styles.gift}`} title={[gift.name, gift.name2].filter(Boolean).join(' + ') || '—'}>{gift.name2 ? <><span className={styles.giftLine}>{gift.name || '—'}</span><span className={styles.giftLine}>{gift.name2}</span></> : (gift.name || '—')}</div></td>
+            <td><div className={`${styles.cell} ${styles.gift}`} title={[gift.name, gift.name2].filter(Boolean).join(' + ') || '—'}>{gift.name || gift.name2 ? <><span className={styles.giftLine}><Gift className={styles.giftIcon} aria-hidden="true" /><span className={styles.giftText}>{gift.name || '—'}</span></span>{gift.name2 ? <span className={styles.giftLine}><Gift className={styles.giftIcon} aria-hidden="true" /><span className={styles.giftText}>{gift.name2}</span></span> : null}</> : '—'}</div></td>
             <td><div className={`${styles.cell} ${styles.numeric}`}>{money(gift.value)}</div></td>
             <td>
               <div className={`${styles.cell} ${styles.statusCell}`}>
